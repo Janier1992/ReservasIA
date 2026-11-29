@@ -23,6 +23,13 @@ const STATUS_LABELS: Record<SubscriptionPayment["status"], string> = {
   rejected: "Rechazado"
 };
 
+/** Un pago en línea pendiente lo está procesando Wompi, no soporte. */
+function paymentStatusLabel(p: SubscriptionPayment): string {
+  if (p.provider === "wompi" && p.status === "pending") return "Procesando";
+  if (p.provider === "wompi" && p.status === "rejected") return "No aprobado";
+  return STATUS_LABELS[p.status];
+}
+
 const STATUS_VARIANTS: Record<SubscriptionPayment["status"], "warning" | "success" | "destructive"> = {
   pending: "warning",
   confirmed: "success",
@@ -30,10 +37,12 @@ const STATUS_VARIANTS: Record<SubscriptionPayment["status"], "warning" | "succes
 };
 
 /**
- * Cobro manual mientras no hay pasarela de suscripción: el negocio paga por
- * Nequi y sube la captura del comprobante acá; soporte lo revisa desde
- * /soporte y, al confirmarlo, la reactivación (o extensión) del servicio y
- * el correo de confirmación salen solos — ver confirm-subscription-payment.
+ * Pago de la suscripción. Dos caminos:
+ * - En línea con Wompi (si VITE_WOMPI_ENABLED): el negocio paga en el
+ *   checkout de Wompi y la confirmación llega sola por el webhook del server
+ *   (ver functions/wompi-checkout.ts y server/src/services/payments).
+ * - Manual por Nequi: sube la captura del comprobante y soporte lo confirma
+ *   desde /soporte (ver confirm-subscription-payment).
  */
 export function SubscriptionCard({ organizationId }: { organizationId: string }) {
   const { memberships, currentRole } = useOrganization();
@@ -47,10 +56,25 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [payingOnline, setPayingOnline] = useState(false);
 
   const organization = memberships.find((m) => m.organization_id === organizationId)?.organizations ?? null;
   const cardRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
+
+  // Vuelta del checkout de Wompi (?pago=wompi): el webhook confirma en
+  // segundos; se refresca el historial y el vencimiento un par de veces.
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("pago") !== "wompi") return;
+    toast.info("Estamos confirmando tu pago con Wompi. En unos segundos se actualiza tu suscripción.");
+    const refresh = () => {
+      queryClient.invalidateQueries({ queryKey: ["subscription-payments", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["organization-memberships"] });
+    };
+    const timers = [3000, 8000, 15000].map((ms) => window.setTimeout(refresh, ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
 
   // El aviso de prueba/vencimiento enlaza acá (#suscripcion).
   useEffect(() => {
@@ -121,6 +145,21 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
       toast.error(err instanceof Error ? err.message : "No se pudo reportar el pago.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function payOnline() {
+    setPayingOnline(true);
+    try {
+      // El monto lo calcula la función con los precios vigentes; acá solo va qué se paga.
+      const { checkout_url } = await functionsClient.post<{ checkout_url: string }>("wompi-checkout", {
+        organization_id: organizationId,
+        option_id: selectedOption.id
+      });
+      window.location.assign(checkout_url);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo abrir el pago en línea. Probá por Nequi.");
+      setPayingOnline(false);
     }
   }
 
@@ -212,8 +251,20 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
                   </label>
                 ))}
               </fieldset>
+              {env.WOMPI_ENABLED && (
+                <div className="space-y-2 rounded-md bg-primary/5 p-3">
+                  <p className="text-sm">
+                    <span className="font-medium">2. Pagá en línea</span> con Nequi, PSE, tarjeta o Botón Bancolombia. Tu servicio se activa o
+                    se extiende {selectedOption.months === 12 ? "12 meses" : "1 mes"} apenas se aprueba el pago, sin subir comprobantes.
+                  </p>
+                  <Button className="w-full" disabled={payingOnline || submitting} onClick={payOnline}>
+                    {payingOnline ? "Abriendo el pago…" : `Pagar ${formatCop(withVat(selectedOption.amount))} en línea`}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">Pago seguro con Wompi, de Bancolombia. Si preferís, seguí abajo con Nequi.</p>
+                </div>
+              )}
               <p className="text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">2.</span> Pagá {formatCop(withVat(selectedOption.amount))} (IVA del {VAT_PERCENT_LABEL} incluido) por Nequi
+                <span className="font-medium text-foreground">{env.WOMPI_ENABLED ? "O, por Nequi:" : "2."}</span> Pagá {formatCop(withVat(selectedOption.amount))} (IVA del {VAT_PERCENT_LABEL} incluido) por Nequi
                 {env.SUBSCRIPTION_NEQUI_NUMBER ? (
                   <>
                     {" "}al número <strong className="text-foreground">{env.SUBSCRIPTION_NEQUI_NUMBER}</strong>.
@@ -264,12 +315,15 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
                     <span>{new Date(p.created_at).toLocaleDateString("es-CO")}</span>
                     {p.amount != null && <span className="text-muted-foreground"> — {formatCop(Number(p.amount))}</span>}
                     {p.note && <span className="block text-xs text-muted-foreground">{p.note}</span>}
+                    {p.provider === "wompi" && <span className="block text-xs text-muted-foreground">Pago en línea (Wompi)</span>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant={STATUS_VARIANTS[p.status]}>{STATUS_LABELS[p.status]}</Badge>
-                    <Button variant="ghost" size="sm" disabled={viewingId === p.id} onClick={() => viewReceipt(p.id)}>
-                      Ver
-                    </Button>
+                    <Badge variant={STATUS_VARIANTS[p.status]}>{paymentStatusLabel(p)}</Badge>
+                    {p.receipt_storage_path && (
+                      <Button variant="ghost" size="sm" disabled={viewingId === p.id} onClick={() => viewReceipt(p.id)}>
+                        Ver
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}

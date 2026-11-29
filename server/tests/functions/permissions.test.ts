@@ -54,7 +54,8 @@ const CASES: FunctionCase[] = [
   { name: "ycloud-connect", method: "POST", allowed: "admins", body: { organization_id: ORG, apiKey: "key" } },
   { name: "ycloud-disconnect", method: "POST", allowed: "admins", body: { organization_id: ORG } },
   { name: "confirm-subscription-payment", method: "POST", allowed: "support", body: { payment_id: "pay-1", action: "confirm" } },
-  { name: "get-subscription-receipt-url", method: "GET", allowed: "membersOrSupport", query: { payment_id: "pay-1" } }
+  { name: "get-subscription-receipt-url", method: "GET", allowed: "membersOrSupport", query: { payment_id: "pay-1" } },
+  { name: "wompi-checkout", method: "POST", allowed: "admins", body: { organization_id: ORG, option_id: "monthly" } }
 ];
 
 const USERS = { owner: "user-owner", staff: "user-staff", outsider: "user-outsider" };

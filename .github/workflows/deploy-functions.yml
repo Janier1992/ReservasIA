@@ -11,7 +11,7 @@ name: Deploy Edge Functions
 on:
   push:
     branches: [main]
-    paths: ["functions/**", "server/src/**", "scripts/function-bundle.mjs", "scripts/changed-functions.mjs"]
+    paths: ["functions/**", "server/src/**", "app/src/lib/pricing.ts", "scripts/function-bundle.mjs", "scripts/changed-functions.mjs"]
   workflow_dispatch:
     inputs:
       functions:

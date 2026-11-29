@@ -53,6 +53,11 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: { code: "FORBIDDEN" } }, 403);
   }
 
+  // Los pagos en línea (Wompi) no tienen comprobante.
+  if (!payment.receipt_storage_path) {
+    return jsonResponse({ error: { code: "NOT_FOUND", message: "Este pago no tiene comprobante." } }, 404);
+  }
+
   const { data: signed, error } = await admin.storage
     .from("subscription-receipts")
     .createSignedUrl(payment.receipt_storage_path, SIGNED_URL_TTL_SECONDS);

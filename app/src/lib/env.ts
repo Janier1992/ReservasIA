@@ -19,5 +19,9 @@ export const env = {
   // Número de Nequi donde los negocios pagan la suscripción de ReservasIA
   // (no es secreto: se muestra en el panel). Opcional: sin él, la tarjeta de
   // Suscripción pide escribirle a soporte para recibirlo.
-  SUBSCRIPTION_NEQUI_NUMBER: (import.meta.env.VITE_SUBSCRIPTION_NEQUI_NUMBER ?? "").trim()
+  SUBSCRIPTION_NEQUI_NUMBER: (import.meta.env.VITE_SUBSCRIPTION_NEQUI_NUMBER ?? "").trim(),
+  // "true" cuando Wompi ya está configurado (claves en InsForge y secreto de
+  // eventos en Railway): la tarjeta de Suscripción ofrece el pago en línea.
+  // Sin él, solo el pago manual por Nequi, como siempre.
+  WOMPI_ENABLED: (import.meta.env.VITE_WOMPI_ENABLED ?? "").trim() === "true"
 };
