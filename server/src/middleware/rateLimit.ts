@@ -15,3 +15,16 @@ export const publicApiRateLimiter = rateLimit({
   legacyHeaders: false,
   handler: jsonRateLimitHandler
 });
+
+/**
+ * Webhook de Wompi: una sola URL para toda la plataforma. Wompi manda pocos
+ * avisos por pago (más reintentos); el tope corta a quien intente probar
+ * firmas a ciegas sin frenar los avisos reales.
+ */
+export const wompiWebhookRateLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: jsonRateLimitHandler
+});

@@ -103,3 +103,16 @@ describe("webhook de Wompi", () => {
     expect(res.status).toBe(500);
   });
 });
+
+describe("límite de pedidos del webhook de Wompi", () => {
+  it("corta a quien manda demasiados avisos por minuto", async () => {
+    mockDb({ result: "already_processed", status: "confirmed" });
+    const app = createApp();
+    const statuses: number[] = [];
+    for (let i = 0; i < 125; i++) statuses.push((await request(app).post("/api/webhooks/wompi").send(signedEvent(approved))).status);
+    // El contador es del proceso: los tests anteriores ya usaron algunos avisos.
+    expect(statuses[0]).toBe(200);
+    expect(statuses.filter((s) => s === 200).length).toBeGreaterThanOrEqual(110);
+    expect(statuses.at(-1)).toBe(429);
+  });
+});

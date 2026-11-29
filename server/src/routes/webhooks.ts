@@ -10,6 +10,7 @@ import { loadYCloudIntegration, verifyYCloudSignature } from "../services/ycloud
 import { handleYCloudEvent, type YCloudEvent } from "../services/ycloud/ycloudEventHandler.js";
 import type { RawBodyRequest } from "../app.js";
 import { env } from "../config/env.js";
+import { wompiWebhookRateLimiter } from "../middleware/rateLimit.js";
 import { handleWompiEvent, verifyWompiEventSignature, type WompiEvent } from "../services/payments/wompiService.js";
 
 export const webhooksRouter = Router();
@@ -97,7 +98,7 @@ webhooksRouter.post("/ycloud/:organizationId", async (req, res, next) => {
  * la base falla responde 500 y Wompi reintenta; aplicar dos veces el mismo
  * evento no suma dos veces (apply_online_subscription_payment es idempotente).
  */
-webhooksRouter.post("/wompi", async (req, res, next) => {
+webhooksRouter.post("/wompi", wompiWebhookRateLimiter, async (req, res, next) => {
   try {
     if (!env.WOMPI_EVENTS_SECRET) {
       logger.error("wompi_webhook_without_events_secret");
