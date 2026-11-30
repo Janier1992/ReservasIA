@@ -16,6 +16,7 @@ import { EmptyTableRow } from "@/components/EmptyTableRow";
 import { QueryErrorState } from "@/components/QueryErrorState";
 import { reservationStatusLabel, reservationStatusVariant } from "@/lib/reservationStatus";
 import { paymentStatusLabel, paymentStatusVariant } from "@/lib/paymentStatus";
+import { isAbandonedOnlinePayment } from "@/lib/onlinePayments";
 import { businessTypeLabel } from "@/lib/businessTypes";
 import { OPTIONAL_MODULES, isModuleEnabled, toggleModule, type ModuleKey } from "@/lib/modules";
 import { cn } from "@/lib/utils";
@@ -481,9 +482,13 @@ export function SupportBusinessDetailPage() {
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant={SUBSCRIPTION_STATUS_VARIANT[p.status]}>
-                    {p.provider === "wompi" && p.status === "pending" ? "Procesando en Wompi" : SUBSCRIPTION_STATUS_LABEL[p.status]}
-                  </Badge>
+                  {isAbandonedOnlinePayment(p) ? (
+                    <Badge variant="muted">Sin completar</Badge>
+                  ) : (
+                    <Badge variant={SUBSCRIPTION_STATUS_VARIANT[p.status]}>
+                      {p.provider === "wompi" && p.status === "pending" ? "Procesando en Wompi" : SUBSCRIPTION_STATUS_LABEL[p.status]}
+                    </Badge>
+                  )}
                   {p.receipt_storage_path && (
                     <Button variant="ghost" size="sm" disabled={viewingReceiptId === p.id} onClick={() => viewReceipt(p.id)}>
                       Ver comprobante

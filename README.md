@@ -571,7 +571,12 @@ Compute service (Railway)  ◀── POST /api/webhooks/wompi (evento firmado) �
   Si el monto cobrado no coincide con el firmado, no se activa nada y llega una alerta (`wompi_payment`).
 - **Permisos:** las filas de Wompi solo las crea la Edge Function con la clave admin; el negocio solo puede reportar pagos
   manuales pendientes, y soporte no puede confirmar a mano un pago en línea (`db-tests/wompi-payments.sql`).
-- **Abandonos:** si el negocio cierra el checkout sin pagar, la fila queda `pending` ("Procesando") sin efecto.
+- **Abandonos:** si el negocio cierra el checkout sin pagar, la fila queda `pending` sin efecto. A las 24 h deja de
+  mostrarse en el historial del negocio y soporte la ve como "Sin completar" (`app/src/lib/onlinePayments.ts`); si
+  Wompi avisa tarde, el webhook igual la aplica.
+- **Pagos de pruebas:** en Sandbox Wompi aprueba cualquier tarjeta de prueba. Un aviso con `environment: "test"` no
+  activa la suscripción (log `wompi_test_event_ignored`) salvo con `WOMPI_ACCEPT_TEST_EVENTS=true` en Railway, que
+  se prende solo mientras se prueba y se apaga después.
 
 ### Configuración (una vez)
 
@@ -583,8 +588,10 @@ Compute service (Railway)  ◀── POST /api/webhooks/wompi (evento firmado) �
    - **Secreto de eventos** → variable de **Railway**: `WOMPI_EVENTS_SECRET`.
    - **URL de eventos**: `https://<server de Railway>/api/webhooks/wompi`.
 3. En **Vercel**: `VITE_WOMPI_ENABLED=true` y volver a desplegar.
-4. Probar con las tarjetas y el Nequi de prueba de Wompi; revisar en Railway `wompi_event_applied` con
-   `outcome: "confirmed"`. Después cambiar a las llaves de producción (`pub_prod_…`) en los mismos lugares.
+4. Probar con las tarjetas y el Nequi de prueba de Wompi, con `WOMPI_ACCEPT_TEST_EVENTS=true` en Railway mientras
+   dure la prueba; revisar en Railway `wompi_event_applied` con `outcome: "confirmed"`. Después cambiar a las llaves
+   de producción (`pub_prod_…`) en los mismos lugares, configurar la URL de eventos de producción y quitar
+   `WOMPI_ACCEPT_TEST_EVENTS`.
 
 Fase siguiente (no incluida): cobro automático mensual guardando la tarjeta o el Nequi del negocio (fuentes de pago
 de Wompi) y reintentos si el cobro falla.

@@ -56,6 +56,14 @@ const envSchema = z.object({
   // firma de cada aviso en POST /api/webhooks/wompi; vacío = el webhook
   // responde 503 y los pagos en línea quedan sin confirmar.
   WOMPI_EVENTS_SECRET: z.string().optional().default(""),
+  // Solo para probar en Sandbox: "true" deja que un aviso de pruebas de
+  // Wompi (environment "test") active la suscripción. Apagado, la tarjeta de
+  // prueba no regala meses en la base real.
+  WOMPI_ACCEPT_TEST_EVENTS: z
+    .string()
+    .optional()
+    .default("")
+    .transform((value) => value.trim().toLowerCase() === "true"),
 
   // "true" en el .env LOCAL: no arranca el poller de Telegram ni los
   // schedulers. Si no, un server local con las credenciales de producción
