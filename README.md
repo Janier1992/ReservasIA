@@ -24,6 +24,7 @@ interfaz es responsiva.
 - [Configurar Telegram (canal recomendado, gratis)](#configurar-telegram-canal-recomendado-gratis)
 - [Configurar WhatsApp Business (YCloud)](#configurar-whatsapp-business-ycloud)
 - [Configurar Google Calendar](#configurar-google-calendar)
+- [Pagos en línea con Wompi](#pagos-en-línea-con-wompi)
 - [Configurar el envío de correos (Brevo)](#configurar-el-envío-de-correos-brevo)
 - [Moneda y localización](#moneda-y-localización)
 - [PWA — instalación en celular/escritorio](#pwa--instalación-en-celularescritorio)
@@ -545,6 +546,48 @@ invitación por correo — si acepta, le queda guardado en su propio calendario.
    `organization_id`, nunca en una fila global).
 
 ---
+
+## Pagos en línea con Wompi
+
+La suscripción se puede pagar en línea con **Wompi** (Bancolombia): Nequi, PSE, tarjetas y Botón Bancolombia. El pago
+manual por Nequi con comprobante sigue disponible como respaldo.
+
+```
+Panel (Suscripción)                Edge Function wompi-checkout           Wompi
+  "Pagar en línea" ── option_id ──▶  precio vigente (pricing.ts) + IVA
+                                     fila 'pending' + referencia única
+                                     firma de integridad (SHA-256)  ──▶  checkout.wompi.co
+                                                                          el negocio paga
+Compute service (Railway)  ◀── POST /api/webhooks/wompi (evento firmado) ──┘
+  valida la firma con WOMPI_EVENTS_SECRET
+  apply_online_subscription_payment(): confirma una sola vez, valida el monto,
+  reactiva el negocio y suma 1 o 12 meses → correo "Pago recibido"
+```
+
+- **El navegador nunca decide el monto:** solo manda la opción (`monthly`, `annual`, `management_monthly`…). La función
+  la busca en `app/src/lib/pricing.ts` (empaquetada con ella) y suma el IVA. Cambiar un precio ahí vuelve a publicar la
+  función (`deploy-functions.yml` observa ese archivo).
+- **Idempotente:** Wompi reintenta los avisos; la función de la base bloquea la fila y aplica cada referencia una vez.
+  Si el monto cobrado no coincide con el firmado, no se activa nada y llega una alerta (`wompi_payment`).
+- **Permisos:** las filas de Wompi solo las crea la Edge Function con la clave admin; el negocio solo puede reportar pagos
+  manuales pendientes, y soporte no puede confirmar a mano un pago en línea (`db-tests/wompi-payments.sql`).
+- **Abandonos:** si el negocio cierra el checkout sin pagar, la fila queda `pending` ("Procesando") sin efecto.
+
+### Configuración (una vez)
+
+1. Crear la cuenta de comercio en [comercios.wompi.co](https://comercios.wompi.co) con los datos de la S.A.S. Empezar en
+   **modo de pruebas** (llaves `pub_test_…`).
+2. En Wompi → **Desarrolladores**:
+   - **Llave pública** y **secreto de integridad** → secretos de **InsForge**: `WOMPI_PUBLIC_KEY`, `WOMPI_INTEGRITY_SECRET`
+     y `APP_URL` (`https://reservas-ia-app.vercel.app`, para volver al panel después de pagar).
+   - **Secreto de eventos** → variable de **Railway**: `WOMPI_EVENTS_SECRET`.
+   - **URL de eventos**: `https://<server de Railway>/api/webhooks/wompi`.
+3. En **Vercel**: `VITE_WOMPI_ENABLED=true` y volver a desplegar.
+4. Probar con las tarjetas y el Nequi de prueba de Wompi; revisar en Railway `wompi_event_applied` con
+   `outcome: "confirmed"`. Después cambiar a las llaves de producción (`pub_prod_…`) en los mismos lugares.
+
+Fase siguiente (no incluida): cobro automático mensual guardando la tarjeta o el Nequi del negocio (fuentes de pago
+de Wompi) y reintentos si el cobro falla.
 
 ## Configurar el envío de correos (Brevo)
 

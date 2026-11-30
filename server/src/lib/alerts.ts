@@ -24,7 +24,8 @@ const ALERT_LABELS: Record<string, string> = {
   agent_ai: "El agente no pudo consultar a la IA (OpenRouter/OpenAI)",
   channel_message: "Mensajes de WhatsApp o Telegram que no se pudieron procesar",
   server_error: "Errores inesperados del servidor (respuestas 500)",
-  reservation_email: "No salen los correos de confirmación de reservas (InsForge)",
+  reservation_email: "No salen los correos de confirmación de reservas",
+  wompi_payment: "Un pago en línea de Wompi no se pudo aplicar o llegó con un monto distinto al cobrado: revisalo en el panel de Wompi y en /soporte",
   google_calendar: "No se pueden crear o actualizar eventos en Google Calendar",
   agent_unverified_reply: "El agente intentó dar horarios, días o precios que no coinciden con los datos del negocio (se envió una respuesta segura): revisá la configuración del negocio",
   integration_credentials_unreadable:

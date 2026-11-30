@@ -51,6 +51,12 @@ const envSchema = z.object({
   MAIL_FROM_EMAIL: z.string().optional().default(""),
   MAIL_FROM_NAME: z.string().optional().default("ReservasIA"),
 
+  // Pagos en línea de la suscripción con Wompi: secreto de "Eventos" del
+  // panel de Wompi (Desarrolladores → Secretos). Con él el server valida la
+  // firma de cada aviso en POST /api/webhooks/wompi; vacío = el webhook
+  // responde 503 y los pagos en línea quedan sin confirmar.
+  WOMPI_EVENTS_SECRET: z.string().optional().default(""),
+
   // "true" en el .env LOCAL: no arranca el poller de Telegram ni los
   // schedulers. Si no, un server local con las credenciales de producción
   // lee los mismos bots que Railway (Telegram entrega cada mensaje a ambos) —

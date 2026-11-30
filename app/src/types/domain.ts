@@ -20,10 +20,17 @@ export interface SubscriptionPayment {
   id: string;
   organization_id: string;
   submitted_by: string;
-  receipt_storage_path: string;
+  /** Solo los pagos manuales por Nequi tienen comprobante. */
+  receipt_storage_path: string | null;
   amount: number | null;
   note: string | null;
   status: "pending" | "confirmed" | "rejected";
+  /** manual = Nequi con comprobante; wompi = pago en línea, se confirma solo. */
+  provider: "manual" | "wompi";
+  reference: string | null;
+  months: number | null;
+  provider_status: string | null;
+  paid_at: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
   created_at: string;

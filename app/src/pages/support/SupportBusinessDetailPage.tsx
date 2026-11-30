@@ -473,13 +473,24 @@ export function SupportBusinessDetailPage() {
                   <span>{new Date(p.created_at).toLocaleString()}</span>
                   {p.amount != null && <span className="text-muted-foreground"> — {formatCop(Number(p.amount))}</span>}
                   {p.note && <span className="text-muted-foreground"> · {p.note}</span>}
+                  {p.provider === "wompi" && (
+                    <span className="block text-xs text-muted-foreground">
+                      Wompi · {p.reference}
+                      {p.provider_status ? ` · ${p.provider_status}` : ""}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant={SUBSCRIPTION_STATUS_VARIANT[p.status]}>{SUBSCRIPTION_STATUS_LABEL[p.status]}</Badge>
-                  <Button variant="ghost" size="sm" disabled={viewingReceiptId === p.id} onClick={() => viewReceipt(p.id)}>
-                    Ver comprobante
-                  </Button>
-                  {p.status === "pending" && (
+                  <Badge variant={SUBSCRIPTION_STATUS_VARIANT[p.status]}>
+                    {p.provider === "wompi" && p.status === "pending" ? "Procesando en Wompi" : SUBSCRIPTION_STATUS_LABEL[p.status]}
+                  </Badge>
+                  {p.receipt_storage_path && (
+                    <Button variant="ghost" size="sm" disabled={viewingReceiptId === p.id} onClick={() => viewReceipt(p.id)}>
+                      Ver comprobante
+                    </Button>
+                  )}
+                  {/* Los pagos en línea los confirma el webhook de Wompi, no soporte. */}
+                  {p.status === "pending" && p.provider !== "wompi" && (
                     <>
                       <Button
                         size="sm"

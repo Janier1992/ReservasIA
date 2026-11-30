@@ -9,6 +9,9 @@ import type { TelegramUpdate } from "../services/telegram/telegramService.js";
 import { loadYCloudIntegration, verifyYCloudSignature } from "../services/ycloud/ycloudService.js";
 import { handleYCloudEvent, type YCloudEvent } from "../services/ycloud/ycloudEventHandler.js";
 import type { RawBodyRequest } from "../app.js";
+import { env } from "../config/env.js";
+import { wompiWebhookRateLimiter } from "../middleware/rateLimit.js";
+import { handleWompiEvent, verifyWompiEventSignature, type WompiEvent } from "../services/payments/wompiService.js";
 
 export const webhooksRouter = Router();
 
@@ -84,6 +87,32 @@ webhooksRouter.post("/ycloud/:organizationId", async (req, res, next) => {
       reportFailure("channel_message", err);
     });
   } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Webhook de Wompi (pagos en línea de la suscripción). Una sola URL para toda
+ * la plataforma, configurada en el panel de Wompi → Desarrolladores → URL de
+ * eventos. A diferencia de Telegram y YCloud, procesa ANTES de responder: si
+ * la base falla responde 500 y Wompi reintenta; aplicar dos veces el mismo
+ * evento no suma dos veces (apply_online_subscription_payment es idempotente).
+ */
+webhooksRouter.post("/wompi", wompiWebhookRateLimiter, async (req, res, next) => {
+  try {
+    if (!env.WOMPI_EVENTS_SECRET) {
+      logger.error("wompi_webhook_without_events_secret");
+      res.status(503).json({ ok: false });
+      return;
+    }
+    const event = req.body as WompiEvent;
+    if (!verifyWompiEventSignature(event, env.WOMPI_EVENTS_SECRET)) {
+      throw new AppError(ErrorCodes.WEBHOOK_INVALID_SIGNATURE, "Firma de Wompi inválida.", 401);
+    }
+    const outcome = await handleWompiEvent(event);
+    res.status(200).json({ ok: true, outcome });
+  } catch (err) {
+    if (!(err instanceof AppError)) reportFailure("wompi_payment", err);
     next(err);
   }
 });
