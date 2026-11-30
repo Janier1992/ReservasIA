@@ -12,7 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { daysLeftLabel, subscriptionState } from "@/lib/subscription";
-import { PAYMENT_OPTIONS, PLAN_NAMES, VAT_PERCENT_LABEL, formatCop, paymentOptionNote, withVat, type PaymentOption, type PlanId } from "@/lib/pricing";
+import { PAYMENT_OPTIONS, PLAN_NAMES, VAT_PERCENT_LABEL, WOMPI_TEST_OPTION, formatCop, paymentOptionNote, withVat, type PaymentOption, type PlanId } from "@/lib/pricing";
+import { useSupportStaff } from "@/hooks/useSupportStaff";
 import { cn } from "@/lib/utils";
 import { env } from "@/lib/env";
 import type { SubscriptionPayment } from "@/types/domain";
@@ -58,6 +59,11 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
   const [submitting, setSubmitting] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [payingOnline, setPayingOnline] = useState(false);
+  // Pago de prueba de $5.000 (temporal): solo para administradores de soporte.
+  const { role: supportRole } = useSupportStaff();
+  const canUseTestPayment = env.WOMPI_ENABLED && supportRole === "admin";
+  const [testSelected, setTestSelected] = useState(false);
+  const onlineAmount = testSelected ? WOMPI_TEST_OPTION.totalCop : withVat(selectedOption.amount);
 
   const organization = memberships.find((m) => m.organization_id === organizationId)?.organizations ?? null;
   const cardRef = useRef<HTMLDivElement>(null);
@@ -88,6 +94,7 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
   }
 
   function chooseOption(option: PaymentOption) {
+    setTestSelected(false);
     setOptionId(option.id);
     setAmount(String(withVat(option.amount)));
   }
@@ -155,7 +162,7 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
       // El monto lo calcula la función con los precios vigentes; acá solo va qué se paga.
       const { checkout_url } = await functionsClient.post<{ checkout_url: string }>("wompi-checkout", {
         organization_id: organizationId,
-        option_id: selectedOption.id
+        option_id: testSelected ? WOMPI_TEST_OPTION.id : selectedOption.id
       });
       window.location.assign(checkout_url);
     } catch (err) {
@@ -231,7 +238,7 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
                     key={option.id}
                     className={cn(
                       "flex cursor-pointer items-start justify-between gap-3 rounded-md border p-3 text-sm transition-colors",
-                      option.id === optionId ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
+                      !testSelected && option.id === optionId ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
                     )}
                   >
                     <span className="flex items-start gap-2">
@@ -239,7 +246,7 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
                         type="radio"
                         name="payment-option"
                         className="mt-1 accent-primary"
-                        checked={option.id === optionId}
+                        checked={!testSelected && option.id === optionId}
                         onChange={() => chooseOption(option)}
                       />
                       <span>
@@ -253,15 +260,38 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
                     </span>
                   </label>
                 ))}
+                {canUseTestPayment && (
+                  <label
+                    className={cn(
+                      "flex cursor-pointer items-start justify-between gap-3 rounded-md border border-dashed p-3 text-sm transition-colors",
+                      testSelected ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
+                    )}
+                  >
+                    <span className="flex items-start gap-2">
+                      <input
+                        type="radio"
+                        name="payment-option"
+                        className="mt-1 accent-primary"
+                        checked={testSelected}
+                        onChange={() => setTestSelected(true)}
+                      />
+                      <span>
+                        <span className="block font-medium">{WOMPI_TEST_OPTION.label}</span>
+                        <span className="block text-xs text-muted-foreground">{WOMPI_TEST_OPTION.detail}</span>
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-semibold">{formatCop(WOMPI_TEST_OPTION.totalCop)}</span>
+                  </label>
+                )}
               </fieldset>
               {env.WOMPI_ENABLED && (
                 <div className="space-y-2 rounded-md bg-primary/5 p-3">
                   <p className="text-sm">
                     <span className="font-medium">2. Pagá en línea</span> con Nequi, PSE, tarjeta o Botón Bancolombia. Tu servicio se activa o
-                    se extiende {selectedOption.months === 12 ? "12 meses" : "1 mes"} apenas se aprueba el pago, sin subir comprobantes.
+                    se extiende {!testSelected && selectedOption.months === 12 ? "12 meses" : "1 mes"} apenas se aprueba el pago, sin subir comprobantes.
                   </p>
                   <Button className="w-full" disabled={payingOnline || submitting} onClick={payOnline}>
-                    {payingOnline ? "Abriendo el pago…" : `Pagar ${formatCop(withVat(selectedOption.amount))} en línea`}
+                    {payingOnline ? "Abriendo el pago…" : `Pagar ${formatCop(onlineAmount)} en línea`}
                   </Button>
                   <p className="text-xs text-muted-foreground">Pago seguro con Wompi, de Bancolombia. No hay cobros automáticos.</p>
                 </div>
