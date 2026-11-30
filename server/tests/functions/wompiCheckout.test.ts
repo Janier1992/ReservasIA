@@ -83,11 +83,11 @@ describe("wompi-checkout", () => {
     expect(amount).toBe(82_110);
   });
 
-  it("el pago de prueba cobra $5.000 y solo lo puede usar un administrador de soporte", async () => {
-    expect((await checkout({ option_id: "wompi_test" })).status).toBe(403);
+  it("el pago de prueba cobra $5.000 y el staff no lo puede usar", async () => {
+    expect((await checkout({ option_id: "wompi_test" }, "token-staff")).status).toBe(403);
     expect(fakeDb.writes.filter((w) => w.table === "subscription_payments")).toHaveLength(0);
 
-    const res = await checkout({ option_id: "wompi_test" }, "token-support");
+    const res = await checkout({ option_id: "wompi_test" });
     expect(res.status).toBe(200);
     const { checkout_url, amount } = (await res.json()) as { checkout_url: string; amount: number };
     expect(amount).toBe(5_000);

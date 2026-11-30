@@ -68,16 +68,6 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: { code: "FORBIDDEN" } }, 403);
   }
 
-  // El pago de prueba solo lo usa un administrador de soporte de ReservasIA.
-  if (isTestPayment) {
-    const { data: staffRow } = await userClient.database
-      .from("support_staff")
-      .select("role, active")
-      .eq("user_id", userData.user.id)
-      .maybeSingle();
-    if (!staffRow?.active || staffRow.role !== "admin") return jsonResponse({ error: { code: "FORBIDDEN" } }, 403);
-  }
-
   const publicKey = Deno.env.get("WOMPI_PUBLIC_KEY") ?? "";
   const integritySecret = Deno.env.get("WOMPI_INTEGRITY_SECRET") ?? "";
   if (!publicKey || !integritySecret) {

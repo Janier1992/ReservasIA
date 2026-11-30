@@ -150,13 +150,14 @@ export const PAYMENT_OPTIONS: PaymentOption[] = [
 /**
  * Pago de prueba de Wompi: un cobro real y pequeño ($5.000 con IVA incluido)
  * para comprobar de punta a punta el checkout, el webhook y el correo. Suma
- * 1 mes como cualquier mensualidad. No está en PAYMENT_OPTIONS: el panel solo
- * lo muestra, y wompi-checkout solo lo acepta, para administradores de
- * soporte de ReservasIA. Es temporal: se quita al terminar las pruebas.
+ * 1 mes como cualquier mensualidad. No está en PAYMENT_OPTIONS: se muestra
+ * aparte, a dueños y administradores, mientras Wompi esté activo.
+ * TEMPORAL: se quita al terminar las pruebas (cualquier negocio podría
+ * pagar un mes por $5.000 mientras exista).
  */
 export const WOMPI_TEST_OPTION = {
   id: "wompi_test",
-  label: "Pago de prueba (solo equipo ReservasIA)",
+  label: "Pago de prueba (temporal)",
   detail: "Cobro real de $5.000 para probar Wompi. Suma 1 mes.",
   totalCop: 5_000,
   months: 1
