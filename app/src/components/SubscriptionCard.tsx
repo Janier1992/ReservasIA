@@ -42,7 +42,8 @@ const STATUS_VARIANTS: Record<SubscriptionPayment["status"], "warning" | "succes
  *   checkout de Wompi y la confirmación llega sola por el webhook del server
  *   (ver functions/wompi-checkout.ts y server/src/services/payments).
  * - Manual por Nequi: sube la captura del comprobante y soporte lo confirma
- *   desde /soporte (ver confirm-subscription-payment).
+ *   desde /soporte (ver confirm-subscription-payment). Solo se ofrece cuando
+ *   Wompi no está activo; con Wompi, Nequi se paga dentro del checkout.
  */
 export function SubscriptionCard({ organizationId }: { organizationId: string }) {
   const { memberships, currentRole } = useOrganization();
@@ -158,7 +159,7 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
       });
       window.location.assign(checkout_url);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No se pudo abrir el pago en línea. Probá por Nequi.");
+      toast.error(err instanceof Error ? err.message : "No se pudo abrir el pago en línea. Intentá de nuevo o escribile a soporte.");
       setPayingOnline(false);
     }
   }
@@ -194,9 +195,11 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
             }`}
           >
             {isSuspended
-              ? "Tu servicio está suspendido por falta de pago. Reportá tu pago acá abajo para reactivarlo."
+              ? env.WOMPI_ENABLED
+                ? "Tu servicio está suspendido por falta de pago. Pagá acá abajo para reactivarlo al instante."
+                : "Tu servicio está suspendido por falta de pago. Reportá tu pago acá abajo para reactivarlo."
               : state.kind === "trial"
-                ? `Estás en la prueba gratis: ${daysLeftLabel(state.daysLeft)} (hasta el ${state.endsAt.toLocaleDateString("es-CO")}). Reportá tu pago cuando quieras: se suma al final de la prueba.`
+                ? `Estás en la prueba gratis: ${daysLeftLabel(state.daysLeft)} (hasta el ${state.endsAt.toLocaleDateString("es-CO")}). ${env.WOMPI_ENABLED ? "Pagá" : "Reportá tu pago"} cuando quieras: se suma al final de la prueba.`
                 : expiresAt
                 ? `Suscripción activa hasta el ${expiresAt.toLocaleDateString("es-CO")}.`
                 : "Todavía no tenés una fecha de vencimiento registrada."}
@@ -260,11 +263,13 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
                   <Button className="w-full" disabled={payingOnline || submitting} onClick={payOnline}>
                     {payingOnline ? "Abriendo el pago…" : `Pagar ${formatCop(withVat(selectedOption.amount))} en línea`}
                   </Button>
-                  <p className="text-xs text-muted-foreground">Pago seguro con Wompi, de Bancolombia. Si preferís, seguí abajo con Nequi.</p>
+                  <p className="text-xs text-muted-foreground">Pago seguro con Wompi, de Bancolombia. No hay cobros automáticos.</p>
                 </div>
               )}
+              {!env.WOMPI_ENABLED && (
+              <>
               <p className="text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">{env.WOMPI_ENABLED ? "O, por Nequi:" : "2."}</span> Pagá {formatCop(withVat(selectedOption.amount))} (IVA del {VAT_PERCENT_LABEL} incluido) por Nequi
+                <span className="font-medium text-foreground">2.</span> Pagá {formatCop(withVat(selectedOption.amount))} (IVA del {VAT_PERCENT_LABEL} incluido) por Nequi
                 {env.SUBSCRIPTION_NEQUI_NUMBER ? (
                   <>
                     {" "}al número <strong className="text-foreground">{env.SUBSCRIPTION_NEQUI_NUMBER}</strong>.
@@ -303,12 +308,14 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
                   className="block text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary-foreground file:hover:opacity-90 disabled:opacity-60"
                 />
               </div>
+              </>
+              )}
             </div>
           )}
 
           {payments.length > 0 && (
             <div className="space-y-2">
-              <p className="text-sm font-medium">Pagos reportados</p>
+              <p className="text-sm font-medium">{env.WOMPI_ENABLED ? "Historial de pagos" : "Pagos reportados"}</p>
               {payments.map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-3 rounded-md border border-border p-2 text-sm">
                   <div>
