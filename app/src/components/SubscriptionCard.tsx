@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { daysLeftLabel, subscriptionState } from "@/lib/subscription";
 import { PAYMENT_OPTIONS, PLAN_NAMES, VAT_PERCENT_LABEL, WOMPI_TEST_OPTION, formatCop, paymentOptionNote, withVat, type PaymentOption, type PlanId } from "@/lib/pricing";
-import { useSupportStaff } from "@/hooks/useSupportStaff";
 import { cn } from "@/lib/utils";
 import { env } from "@/lib/env";
 import type { SubscriptionPayment } from "@/types/domain";
@@ -59,9 +58,8 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
   const [submitting, setSubmitting] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [payingOnline, setPayingOnline] = useState(false);
-  // Pago de prueba de $5.000 (temporal): solo para administradores de soporte.
-  const { role: supportRole } = useSupportStaff();
-  const canUseTestPayment = env.WOMPI_ENABLED && supportRole === "admin";
+  // Pago de prueba de $5.000 (TEMPORAL, para probar Wompi de punta a punta).
+  const canUseTestPayment = env.WOMPI_ENABLED;
   const [testSelected, setTestSelected] = useState(false);
   const onlineAmount = testSelected ? WOMPI_TEST_OPTION.totalCop : withVat(selectedOption.amount);
 
