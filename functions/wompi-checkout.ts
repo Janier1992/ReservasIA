@@ -11,7 +11,7 @@
 // (para volver al panel). Sin las dos primeras responde 503 y el panel
 // sigue ofreciendo solo el pago manual por Nequi.
 import { createAdminClient, createClient } from "npm:@insforge/sdk";
-import { PAYMENT_OPTIONS, paymentOptionNote, withVat } from "../app/src/lib/pricing.ts";
+import { PAYMENT_OPTIONS, WOMPI_TEST_OPTION, paymentOptionNote, withVat } from "../app/src/lib/pricing.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -52,8 +52,9 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: { code: "VALIDATION_ERROR" } }, 400);
   }
 
+  const isTestPayment = body.option_id === WOMPI_TEST_OPTION.id;
   const option = PAYMENT_OPTIONS.find((o) => o.id === body.option_id);
-  if (!body.organization_id || !option) {
+  if (!body.organization_id || (!option && !isTestPayment)) {
     return jsonResponse({ error: { code: "VALIDATION_ERROR", message: "organization_id y una opción de pago válida son requeridos." } }, 400);
   }
 
@@ -67,13 +68,25 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: { code: "FORBIDDEN" } }, 403);
   }
 
+  // El pago de prueba solo lo usa un administrador de soporte de ReservasIA.
+  if (isTestPayment) {
+    const { data: staffRow } = await userClient.database
+      .from("support_staff")
+      .select("role, active")
+      .eq("user_id", userData.user.id)
+      .maybeSingle();
+    if (!staffRow?.active || staffRow.role !== "admin") return jsonResponse({ error: { code: "FORBIDDEN" } }, 403);
+  }
+
   const publicKey = Deno.env.get("WOMPI_PUBLIC_KEY") ?? "";
   const integritySecret = Deno.env.get("WOMPI_INTEGRITY_SECRET") ?? "";
   if (!publicKey || !integritySecret) {
     return jsonResponse({ error: { code: "WOMPI_NOT_CONFIGURED", message: "El pago en línea todavía no está disponible. Pagá por Nequi." } }, 503);
   }
 
-  const amount = withVat(option.amount);
+  const amount = option ? withVat(option.amount) : WOMPI_TEST_OPTION.totalCop;
+  const months = option ? option.months : WOMPI_TEST_OPTION.months;
+  const note = option ? paymentOptionNote(option) : `${WOMPI_TEST_OPTION.label} (1 mes)`;
   const amountInCents = amount * 100;
   const reference = `RIA-${crypto.randomUUID()}`;
 
@@ -84,10 +97,10 @@ export default async function handler(req: Request): Promise<Response> {
       submitted_by: userData.user.id,
       provider: "wompi",
       reference,
-      months: option.months,
+      months,
       amount,
       amount_in_cents: amountInCents,
-      note: paymentOptionNote(option)
+      note
     }
   ]);
   if (insertError) {
