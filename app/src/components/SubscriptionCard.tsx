@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { daysLeftLabel, subscriptionState } from "@/lib/subscription";
 import { PAYMENT_OPTIONS, PLAN_NAMES, VAT_PERCENT_LABEL, formatCop, paymentOptionNote, withVat, type PaymentOption, type PlanId } from "@/lib/pricing";
+import { isAbandonedOnlinePayment } from "@/lib/onlinePayments";
 import { cn } from "@/lib/utils";
 import { env } from "@/lib/env";
 import type { SubscriptionPayment } from "@/types/domain";
@@ -92,7 +93,7 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
     setAmount(String(withVat(option.amount)));
   }
 
-  const { data: payments = [] } = useQuery({
+  const { data: allPayments = [] } = useQuery({
     queryKey: ["subscription-payments", organizationId],
     queryFn: async () => {
       const { data, error } = await insforge.database
@@ -100,11 +101,13 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
         .select("*")
         .eq("organization_id", organizationId)
         .order("created_at", { ascending: false })
-        .limit(10);
+        .limit(20);
       if (error) throw error;
       return (data ?? []) as SubscriptionPayment[];
     }
   });
+  // Los pagos en línea abandonados (checkout cerrado sin pagar) no se muestran.
+  const payments = allPayments.filter((p) => !isAbandonedOnlinePayment(p));
 
   async function handleReceiptChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

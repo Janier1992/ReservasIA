@@ -23,15 +23,16 @@ vi.mock("../src/lib/insforge.js", () => ({
 
 const { createApp } = await import("../src/app.js");
 const { verifyWompiEventSignature } = await import("../src/services/payments/wompiService.js");
+const { env } = await import("../src/config/env.js");
 
 const ORG = "11111111-aaaa-0000-0000-000000000001";
 
-function signedEvent(transaction: Record<string, unknown>, secret = "test_events_secret") {
+function signedEvent(transaction: Record<string, unknown>, secret = "test_events_secret", environment = "prod") {
   const timestamp = 1_800_000_000;
   const properties = ["transaction.id", "transaction.status", "transaction.amount_in_cents"];
   const values = properties.map((p) => String(transaction[p.split(".")[1]]));
   const checksum = crypto.createHash("sha256").update(values.join("") + timestamp + secret).digest("hex").toUpperCase();
-  return { event: "transaction.updated", data: { transaction }, signature: { properties, checksum }, timestamp, environment: "test" };
+  return { event: "transaction.updated", data: { transaction }, signature: { properties, checksum }, timestamp, environment };
 }
 
 const approved = { id: "tx-1", status: "APPROVED", reference: "RIA-abc", amount_in_cents: 17_850_000, payment_method_type: "NEQUI" };
@@ -46,6 +47,7 @@ function mockDb(rpcResult: Record<string, unknown>) {
 describe("webhook de Wompi", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    env.WOMPI_ACCEPT_TEST_EVENTS = false;
     mockDb({ result: "confirmed", organization_id: ORG, months: 1, subscription_expires_at: "2026-12-29T15:00:00.000Z" });
   });
 
@@ -95,6 +97,21 @@ describe("webhook de Wompi", () => {
     expect(res.body.outcome).toBe("amount_mismatch");
     expect(alertMock).toHaveBeenCalledWith("wompi_payment", expect.any(Error));
     expect(sendEmailMock).not.toHaveBeenCalled();
+  });
+
+  it("un pago de pruebas (Sandbox) no activa la suscripción real", async () => {
+    const res = await request(createApp()).post("/api/webhooks/wompi").send(signedEvent(approved, "test_events_secret", "test"));
+    expect(res.status).toBe(200);
+    expect(res.body.outcome).toBe("ignored_test");
+    expect(insforgeMockInstance.database.rpc).not.toHaveBeenCalled();
+    expect(sendEmailMock).not.toHaveBeenCalled();
+  });
+
+  it("con WOMPI_ACCEPT_TEST_EVENTS el pago de pruebas sí se aplica", async () => {
+    env.WOMPI_ACCEPT_TEST_EVENTS = true;
+    const res = await request(createApp()).post("/api/webhooks/wompi").send(signedEvent(approved, "test_events_secret", "test"));
+    expect(res.body.outcome).toBe("confirmed");
+    expect(insforgeMockInstance.database.rpc).toHaveBeenCalledTimes(1);
   });
 
   it("si la base falla responde 500 para que Wompi reintente", async () => {

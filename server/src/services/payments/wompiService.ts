@@ -52,6 +52,7 @@ export function verifyWompiEventSignature(event: WompiEvent, secret: string): bo
 
 export type WompiEventOutcome =
   | "ignored"
+  | "ignored_test"
   | "confirmed"
   | "rejected"
   | "already_processed"
@@ -67,6 +68,14 @@ export async function handleWompiEvent(event: WompiEvent): Promise<WompiEventOut
   const transaction = event.data?.transaction;
   if (event.event !== "transaction.updated" || !transaction?.reference || !transaction.status || !FINAL_STATUSES.has(transaction.status)) {
     return "ignored";
+  }
+
+  // En Sandbox Wompi aprueba cualquier tarjeta de prueba: ese aviso no puede
+  // extender una suscripción real salvo que se active a propósito para probar.
+  // El pago queda pendiente y desaparece del historial del negocio a las 24 h.
+  if (event.environment === "test" && !env.WOMPI_ACCEPT_TEST_EVENTS) {
+    logger.warn({ reference: transaction.reference, transactionId: transaction.id, status: transaction.status }, "wompi_test_event_ignored");
+    return "ignored_test";
   }
 
   const { data, error } = await insforgeAdmin.database.rpc("apply_online_subscription_payment", {
