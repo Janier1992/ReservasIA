@@ -52,7 +52,7 @@ describe("webhook de Wompi", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     env.WOMPI_ACCEPT_TEST_EVENTS = false;
-    mockDb({ result: "confirmed", organization_id: ORG, months: 1, subscription_expires_at: "2026-12-29T15:00:00.000Z" });
+    mockDb({ result: "confirmed", organization_id: ORG, months: 1, subscription_expires_at: "2026-12-29T15:00:00.000Z", receipt_number: 7 });
   });
 
   it("valida la firma de Wompi (en mayúsculas o minúsculas) y rechaza otra", () => {
@@ -76,7 +76,7 @@ describe("webhook de Wompi", () => {
     // Comprobante al negocio (las respuestas van a facturación) y aviso a facturación.
     expect(sendEmailMock).toHaveBeenCalledTimes(2);
     const [customer, billing] = sendEmailMock.mock.calls.map((call) => (call as unknown as [{ to: string; subject: string; html: string; replyTo?: string }])[0]);
-    expect(customer).toMatchObject({ to: "dueno@test.local", subject: "Comprobante de pago RIA-abc — ReservasIA", replyTo: "facturacion@test.local" });
+    expect(customer).toMatchObject({ to: "dueno@test.local", subject: "Comprobante de pago RIA-000007 — ReservasIA", replyTo: "facturacion@test.local" });
     expect(customer.html).toContain("$178.500");
     expect(customer.html).toContain("Nequi");
     expect(billing.to).toBe("facturacion@test.local");
