@@ -8,6 +8,7 @@ import { createInsforgeMock } from "./helpers/insforgeMock.js";
  * decide si confirma (una sola vez) y el negocio recibe el correo.
  */
 process.env.WOMPI_EVENTS_SECRET = "test_events_secret";
+process.env.BILLING_EMAIL = "facturacion@test.local";
 
 const sendEmailMock = vi.fn(async () => ({ ok: true, provider: "brevo" }));
 vi.mock("../src/lib/mailer.js", () => ({ sendEmail: (...args: unknown[]) => sendEmailMock(...(args as [])) }));
@@ -39,7 +40,10 @@ const approved = { id: "tx-1", status: "APPROVED", reference: "RIA-abc", amount_
 
 function mockDb(rpcResult: Record<string, unknown>) {
   insforgeMockInstance = createInsforgeMock(
-    { business_profiles: { data: { name: "Barbería A", email: "dueno@test.local" }, error: null } },
+    {
+      business_profiles: { data: { name: "Barbería A", email: "dueno@test.local" }, error: null },
+      subscription_payments: { data: { amount: 178_500, note: "Mensualidad (1 mes)", paid_at: "2026-11-29T15:00:00.000Z" }, error: null }
+    },
     { apply_online_subscription_payment: { data: rpcResult, error: null } }
   );
 }
@@ -69,7 +73,15 @@ describe("webhook de Wompi", () => {
       p_status: "APPROVED",
       p_amount_in_cents: 17_850_000
     });
-    expect(sendEmailMock).toHaveBeenCalledWith(expect.objectContaining({ to: "dueno@test.local", subject: "Pago recibido — ReservasIA" }));
+    // Comprobante al negocio (las respuestas van a facturación) y aviso a facturación.
+    expect(sendEmailMock).toHaveBeenCalledTimes(2);
+    const [customer, billing] = sendEmailMock.mock.calls.map((call) => (call as unknown as [{ to: string; subject: string; html: string; replyTo?: string }])[0]);
+    expect(customer).toMatchObject({ to: "dueno@test.local", subject: "Comprobante de pago RIA-abc — ReservasIA", replyTo: "facturacion@test.local" });
+    expect(customer.html).toContain("$178.500");
+    expect(customer.html).toContain("Nequi");
+    expect(billing.to).toBe("facturacion@test.local");
+    expect(billing.subject).toContain("Barbería A");
+    expect(billing.html).toContain("dueno@test.local");
   });
 
   it("una firma falsa no toca la base", async () => {

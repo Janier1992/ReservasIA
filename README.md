@@ -561,7 +561,7 @@ Panel (Suscripción)                Edge Function wompi-checkout           Wompi
 Compute service (Railway)  ◀── POST /api/webhooks/wompi (evento firmado) ──┘
   valida la firma con WOMPI_EVENTS_SECRET
   apply_online_subscription_payment(): confirma una sola vez, valida el monto,
-  reactiva el negocio y suma 1 o 12 meses → correo "Pago recibido"
+  reactiva el negocio y suma 1 o 12 meses → comprobante al negocio y aviso a BILLING_EMAIL
 ```
 
 - **El navegador nunca decide el monto:** solo manda la opción (`monthly`, `annual`, `management_monthly`…). La función
@@ -586,12 +586,22 @@ Compute service (Railway)  ◀── POST /api/webhooks/wompi (evento firmado) �
    - **Llave pública** y **secreto de integridad** → secretos de **InsForge**: `WOMPI_PUBLIC_KEY`, `WOMPI_INTEGRITY_SECRET`
      y `APP_URL` (`https://reservas-ia-app.vercel.app`, para volver al panel después de pagar).
    - **Secreto de eventos** → variable de **Railway**: `WOMPI_EVENTS_SECRET`.
+   - **Correo de facturación** → variable de **Railway**: `BILLING_EMAIL` (si falta se usa `ALERT_EMAIL`).
    - **URL de eventos**: `https://<server de Railway>/api/webhooks/wompi`.
 3. En **Vercel**: `VITE_WOMPI_ENABLED=true` y volver a desplegar.
 4. Probar con las tarjetas y el Nequi de prueba de Wompi, con `WOMPI_ACCEPT_TEST_EVENTS=true` en Railway mientras
    dure la prueba; revisar en Railway `wompi_event_applied` con `outcome: "confirmed"`. Después cambiar a las llaves
    de producción (`pub_prod_…`) en los mismos lugares, configurar la URL de eventos de producción y quitar
    `WOMPI_ACCEPT_TEST_EVENTS`.
+
+**Correos al confirmarse un pago** (`server/src/services/payments/paymentReceipt.ts`, por Brevo):
+
+- Al negocio (correo del perfil del negocio, o el que usó en Wompi): **comprobante de pago** con concepto, fecha,
+  medio de pago, referencia, transacción, subtotal, IVA (19 %), total y nuevo vencimiento. Si responde, la respuesta
+  llega a `BILLING_EMAIL`.
+- A `BILLING_EMAIL`: aviso de **pago recibido** con los mismos datos y el correo del negocio, para registrar el
+  ingreso y emitir la factura electrónica.
+- No es la factura electrónica de la DIAN: esa la emite el software de facturación de Synflow.
 
 Fase siguiente (no incluida): cobro automático mensual guardando la tarjeta o el Nequi del negocio (fuentes de pago
 de Wompi) y reintentos si el cobro falla.
