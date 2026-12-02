@@ -4,6 +4,7 @@ import { insforgeAdmin } from "../../lib/insforge.js";
 import { logger } from "../../lib/logger.js";
 import { reportCriticalFailure } from "../../lib/alerts.js";
 import { sendEmail } from "../../lib/mailer.js";
+import { billingNotificationEmail, customerReceiptEmail, type ReceiptData } from "./paymentReceipt.js";
 
 /**
  * Avisos de Wompi sobre los pagos en línea de la suscripción (ver
@@ -28,6 +29,7 @@ export interface WompiTransaction {
   reference?: string;
   amount_in_cents?: number;
   payment_method_type?: string;
+  customer_email?: string;
 }
 
 /** Estados en los que Wompi ya no cambia la transacción. PENDING se ignora: llega otro aviso. */
@@ -96,36 +98,56 @@ export async function handleWompiEvent(event: WompiEvent): Promise<WompiEventOut
     // Pagos de otra integración o de pruebas en la misma cuenta de Wompi.
     logger.warn(logContext, "wompi_event_unknown_reference");
   } else if (result.result === "confirmed" && result.organization_id) {
-    await notifyOwner(result.organization_id, result.subscription_expires_at ?? null);
+    await sendPaymentReceipts(result.organization_id, transaction, result.subscription_expires_at ?? null);
   }
   return result.result;
 }
 
-/** Correo al negocio con el nuevo vencimiento. Mejor esfuerzo: el pago ya quedó aplicado. */
-async function notifyOwner(organizationId: string, expiresAt: string | null): Promise<void> {
+/**
+ * Comprobante al negocio y aviso a facturación de Synflow (ver
+ * paymentReceipt.ts). Mejor esfuerzo: el pago ya quedó aplicado, así que un
+ * correo que falla solo se registra y no hace que Wompi reintente.
+ */
+async function sendPaymentReceipts(organizationId: string, transaction: WompiTransaction, expiresAt: string | null): Promise<void> {
   try {
-    const { data: profile } = await insforgeAdmin.database
-      .from("business_profiles")
-      .select("name, email")
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-    const to = (profile as { email?: string | null } | null)?.email?.trim();
-    if (!to) return;
-    const name = (profile as { name?: string | null }).name ?? "tu negocio";
-    const until = expiresAt ? new Date(expiresAt).toLocaleDateString("es-CO", { timeZone: env.DEFAULT_TIMEZONE }) : null;
-    const result = await sendEmail({
-      to,
-      subject: "Pago recibido — ReservasIA",
-      html: `<p>¡Hola! Recibimos el pago en línea de la suscripción de ReservasIA para <strong>${escapeHtml(name)}</strong>.</p>
-        ${until ? `<p>Tu servicio queda activo hasta el <strong>${until}</strong>.</p>` : ""}
-        <p>Gracias por confiar en nosotros.</p>`
-    });
-    if (!result.ok) logger.warn({ organizationId, provider: result.provider, reason: result.error }, "wompi_payment_email_failed");
+    const [{ data: profile }, { data: payment }] = await Promise.all([
+      insforgeAdmin.database.from("business_profiles").select("name, email").eq("organization_id", organizationId).maybeSingle(),
+      insforgeAdmin.database
+        .from("subscription_payments")
+        .select("amount, note, paid_at")
+        .eq("reference", transaction.reference!)
+        .maybeSingle()
+    ]);
+    const businessProfile = profile as { name?: string | null; email?: string | null } | null;
+    const paymentRow = payment as { amount?: number | string | null; note?: string | null; paid_at?: string | null } | null;
+
+    const businessEmail = businessProfile?.email?.trim() || transaction.customer_email?.trim() || null;
+    const totalCop = Number(paymentRow?.amount ?? (transaction.amount_in_cents ?? 0) / 100);
+    const receipt: ReceiptData = {
+      businessName: businessProfile?.name?.trim() || "tu negocio",
+      businessEmail,
+      concept: paymentRow?.note?.trim() || "Suscripción ReservasIA",
+      totalCop,
+      reference: transaction.reference!,
+      transactionId: transaction.id ?? null,
+      paymentMethod: transaction.payment_method_type ?? null,
+      paidAt: paymentRow?.paid_at ? new Date(paymentRow.paid_at) : new Date(),
+      expiresAt: expiresAt ? new Date(expiresAt) : null,
+      timezone: env.DEFAULT_TIMEZONE
+    };
+    const billingEmail = (env.BILLING_EMAIL || env.ALERT_EMAIL).trim();
+
+    if (businessEmail) {
+      const result = await sendEmail({ to: businessEmail, ...customerReceiptEmail(receipt), ...(billingEmail ? { replyTo: billingEmail } : {}) });
+      if (!result.ok) logger.warn({ organizationId, provider: result.provider, reason: result.error }, "wompi_payment_email_failed");
+    }
+    if (billingEmail) {
+      const result = await sendEmail({ to: billingEmail, ...billingNotificationEmail(receipt) });
+      if (!result.ok) logger.warn({ organizationId, provider: result.provider, reason: result.error }, "wompi_billing_email_failed");
+    } else {
+      logger.warn({ organizationId, reference: transaction.reference }, "wompi_billing_email_not_configured");
+    }
   } catch (err) {
     logger.warn({ organizationId, err: err instanceof Error ? err.message : String(err) }, "wompi_payment_email_failed");
   }
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }

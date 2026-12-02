@@ -42,6 +42,10 @@ const envSchema = z.object({
   // Correo (o varios, separados por coma) que recibe las alertas cuando algo
   // empieza a fallar seguido (ver lib/alerts.ts). Vacío = solo quedan en el log.
   ALERT_EMAIL: z.string().optional().default(""),
+  // Facturación de Synflow: recibe una copia de cada pago en línea confirmado
+  // (para emitir la factura electrónica) y las respuestas de los negocios al
+  // comprobante. Vacío: se usa ALERT_EMAIL.
+  BILLING_EMAIL: z.string().optional().default(""),
 
   // Envío de correos por Brevo (API web). Con la clave y el remitente, las
   // confirmaciones de reserva y las alertas salen por Brevo; sin ellos se
