@@ -46,7 +46,7 @@ interface Recipient {
   email: string;
 }
 
-export function noticeEmail(businessName: string, effectiveDate: Date, appUrl: string): { subject: string; html: string } {
+function noticeEmail(businessName: string, effectiveDate: Date, appUrl: string): { subject: string; html: string } {
   const longDate = effectiveDate.toLocaleDateString("es-CO", { timeZone: "America/Bogota", day: "numeric", month: "long" });
   const link = appUrl ? `${appUrl}/dashboard/settings#suscripcion` : "";
   const planRow = (plan: string, monthly: number, annual: number) =>
