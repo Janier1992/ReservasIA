@@ -50,6 +50,10 @@ conexión de canales — todo antes de llegar al dashboard.
 - **14 días de prueba gratis** (`organizations.trial_ends_at` = `subscription_expires_at`). Un aviso arriba del
   panel muestra los días que quedan y lleva a reportar el pago; al vencer, el negocio se suspende solo y la pantalla
   de bloqueo deja reportar el pago ahí mismo. Pagar extiende desde el fin de la prueba. Una prueba por persona.
+- **Recordatorios automáticos por correo** (`server/src/services/subscription/subscriptionReminders.ts`, en la
+  misma tarea horaria que suspende): 5 días antes del vencimiento, 1 día antes y al quedar suspendido (hasta 3 días
+  después). Cada aviso sale una vez por vencimiento (`claim_subscription_reminder`, tabla `subscription_reminders`);
+  al pagar cambia el vencimiento y el ciclo empieza de nuevo. Distingue la prueba gratis de la suscripción paga.
 - **Módulos del rubro encendidos**: página pública y reportes para todos; atención en sitio en restaurante,
   barbería, salón de belleza, lavadero y taller (`signup_disabled_modules`). Planes, caja, opiniones y recuperar
   clientes los sigue encendiendo soporte.
