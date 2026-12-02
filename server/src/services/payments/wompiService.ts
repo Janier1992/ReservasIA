@@ -123,19 +123,34 @@ async function sendPaymentReceipts(
 ): Promise<void> {
   try {
     const [{ data: profile }, { data: payment }] = await Promise.all([
-      insforgeAdmin.database.from("business_profiles").select("name, email").eq("organization_id", organizationId).maybeSingle(),
+      insforgeAdmin.database.from("business_profiles").select("name, email, phone, address").eq("organization_id", organizationId).maybeSingle(),
       insforgeAdmin.database
         .from("subscription_payments")
         .select("amount, note, paid_at")
         .eq("reference", transaction.reference!)
         .maybeSingle()
     ]);
-    const businessProfile = profile as { name?: string | null; email?: string | null } | null;
+    const businessProfile = profile as { name?: string | null; email?: string | null; phone?: string | null; address?: string | null } | null;
     const paymentRow = payment as { amount?: number | string | null; note?: string | null; paid_at?: string | null } | null;
 
     const businessEmail = businessProfile?.email?.trim() || transaction.customer_email?.trim() || null;
     const totalCop = Number(paymentRow?.amount ?? (transaction.amount_in_cents ?? 0) / 100);
+    // Puede traer varios correos separados por coma (igual que ALERT_EMAIL).
+    const billingEmails = (env.BILLING_EMAIL || env.ALERT_EMAIL)
+      .split(",")
+      .map((address) => address.trim())
+      .filter(Boolean);
+    const billingEmail = billingEmails[0] ?? "";
     const receipt: ReceiptData = {
+      issuer: {
+        name: env.BILLING_ISSUER_NAME.trim() || "SYNFLOW.IA S.A.S",
+        nit: env.BILLING_ISSUER_NIT.trim(),
+        address: env.BILLING_ISSUER_ADDRESS.trim(),
+        phone: env.BILLING_ISSUER_PHONE.trim(),
+        email: billingEmail
+      },
+      customerPhone: businessProfile?.phone?.trim() || null,
+      customerAddress: businessProfile?.address?.trim() || null,
       receiptNumber: Number.isFinite(receiptNumber) ? receiptNumber : null,
       logoUrl: env.APP_URL.startsWith("https://") ? `${env.APP_URL.replace(/\/+$/, "")}/icons/icon-192.png` : null,
       businessName: businessProfile?.name?.trim() || "tu negocio",
@@ -149,14 +164,13 @@ async function sendPaymentReceipts(
       expiresAt: expiresAt ? new Date(expiresAt) : null,
       timezone: env.DEFAULT_TIMEZONE
     };
-    const billingEmail = (env.BILLING_EMAIL || env.ALERT_EMAIL).trim();
 
     if (businessEmail) {
       const result = await sendEmail({ to: businessEmail, ...customerReceiptEmail(receipt), ...(billingEmail ? { replyTo: billingEmail } : {}) });
       if (!result.ok) logger.warn({ organizationId, provider: result.provider, reason: result.error }, "wompi_payment_email_failed");
     }
     if (billingEmail) {
-      const result = await sendEmail({ to: billingEmail, ...billingNotificationEmail(receipt) });
+      const result = await sendEmail({ to: billingEmails, ...billingNotificationEmail(receipt) });
       if (!result.ok) logger.warn({ organizationId, provider: result.provider, reason: result.error }, "wompi_billing_email_failed");
     } else {
       logger.warn({ organizationId, reference: transaction.reference }, "wompi_billing_email_not_configured");

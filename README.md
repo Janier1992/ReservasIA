@@ -596,8 +596,11 @@ Compute service (Railway)  ◀── POST /api/webhooks/wompi (evento firmado) �
 
 **Correos al confirmarse un pago** (`server/src/services/payments/paymentReceipt.ts`, por Brevo):
 
-- Encabezado con el logo (`APP_URL/icons/icon-192.png`) y el **número de comprobante** consecutivo `RIA-000001`,
-  que asigna `apply_online_subscription_payment` al confirmar (`receipt_number`, migración `20261202090000`).
+- Formato tipo factura (como Siigo o Alegra): logo (`APP_URL/icons/icon-192.png`), emisor (`BILLING_ISSUER_NAME`,
+  `_NIT`, `_ADDRESS`, `_PHONE` en Railway), **número consecutivo** `RIA-01`, `RIA-02`… (lo asigna
+  `apply_online_subscription_payment` al confirmar: `receipt_number`, migración `20261202090000`), datos del cliente,
+  ítem con IVA, totales, valor en letras e información del pago. Dice "Comprobante de pago": no tiene CUFE ni
+  validación de la DIAN.
 - Al negocio (correo del perfil del negocio, o el que usó en Wompi): **comprobante de pago** con concepto, fecha,
   medio de pago, referencia, transacción, subtotal, IVA (19 %), total y nuevo vencimiento. Si responde, la respuesta
   llega a `BILLING_EMAIL`.

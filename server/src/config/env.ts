@@ -46,6 +46,12 @@ const envSchema = z.object({
   // (para emitir la factura electrónica) y las respuestas de los negocios al
   // comprobante. Vacío: se usa ALERT_EMAIL.
   BILLING_EMAIL: z.string().optional().default(""),
+  // Emisor que aparece en el comprobante de pago (datos públicos de la
+  // empresa). Los vacíos no se muestran.
+  BILLING_ISSUER_NAME: z.string().optional().default("SYNFLOW.IA S.A.S"),
+  BILLING_ISSUER_NIT: z.string().optional().default(""),
+  BILLING_ISSUER_ADDRESS: z.string().optional().default(""),
+  BILLING_ISSUER_PHONE: z.string().optional().default(""),
 
   // Envío de correos por Brevo (API web). Con la clave y el remitente, las
   // confirmaciones de reserva y las alertas salen por Brevo; sin ellos se

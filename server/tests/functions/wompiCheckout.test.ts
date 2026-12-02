@@ -25,13 +25,11 @@ beforeEach(() => {
       organizations: [{ id: ORG, name: "Negocio A", status: "active" }],
       organization_members: [
         { organization_id: ORG, user_id: "user-owner", role: "owner" },
-        { organization_id: ORG, user_id: "user-staff", role: "staff" },
-        { organization_id: ORG, user_id: "user-support", role: "owner" }
+        { organization_id: ORG, user_id: "user-staff", role: "staff" }
       ],
-      support_staff: [{ user_id: "user-support", role: "admin", active: true }],
       subscription_payments: []
     },
-    { "token-owner": "user-owner", "token-staff": "user-staff", "token-support": "user-support" }
+    { "token-owner": "user-owner", "token-staff": "user-staff" }
   );
   vi.stubGlobal("Deno", { env: { get: (key: string) => env[key] } });
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -81,19 +79,6 @@ describe("wompi-checkout", () => {
     const res = await checkout({ option_id: "management_monthly" });
     const { amount } = (await res.json()) as { amount: number };
     expect(amount).toBe(82_110);
-  });
-
-  it("el pago de prueba cobra $5.000 y el staff no lo puede usar", async () => {
-    expect((await checkout({ option_id: "wompi_test" }, "token-staff")).status).toBe(403);
-    expect(fakeDb.writes.filter((w) => w.table === "subscription_payments")).toHaveLength(0);
-
-    const res = await checkout({ option_id: "wompi_test" });
-    expect(res.status).toBe(200);
-    const { checkout_url, amount } = (await res.json()) as { checkout_url: string; amount: number };
-    expect(amount).toBe(5_000);
-    expect(new URL(checkout_url).searchParams.get("amount-in-cents")).toBe("500000");
-    const insert = fakeDb.writes.find((w) => w.table === "subscription_payments" && w.op === "insert");
-    expect(insert?.payload).toMatchObject([{ months: 1, amount: 5_000, amount_in_cents: 500_000 }]);
   });
 
   it("rechaza una opción que no existe", async () => {

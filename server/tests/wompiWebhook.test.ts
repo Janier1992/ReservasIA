@@ -76,10 +76,10 @@ describe("webhook de Wompi", () => {
     // Comprobante al negocio (las respuestas van a facturación) y aviso a facturación.
     expect(sendEmailMock).toHaveBeenCalledTimes(2);
     const [customer, billing] = sendEmailMock.mock.calls.map((call) => (call as unknown as [{ to: string; subject: string; html: string; replyTo?: string }])[0]);
-    expect(customer).toMatchObject({ to: "dueno@test.local", subject: "Comprobante de pago RIA-000007 — ReservasIA", replyTo: "facturacion@test.local" });
+    expect(customer).toMatchObject({ to: "dueno@test.local", subject: "Comprobante de pago RIA-07 — ReservasIA", replyTo: "facturacion@test.local" });
     expect(customer.html).toContain("$178.500");
     expect(customer.html).toContain("Nequi");
-    expect(billing.to).toBe("facturacion@test.local");
+    expect(billing.to).toEqual(["facturacion@test.local"]);
     expect(billing.subject).toContain("Barbería A");
     expect(billing.html).toContain("dueno@test.local");
   });
