@@ -6,13 +6,22 @@ import { describe, expect, it } from "vitest";
  * Usa las funciones reales de functions/.
  */
 
-const { affectedFunctions, listFunctions } = (await import("../../../scripts/function-bundle.mjs")) as {
+const { affectedFunctions, functionCode, listFunctions } = (await import("../../../scripts/function-bundle.mjs")) as {
   affectedFunctions: (functionsDir: string, changedFiles: string[]) => Promise<string[]>;
+  functionCode: (functionsDir: string, slug: string) => Promise<string>;
   listFunctions: (functionsDir: string) => string[];
 };
 
 const FUNCTIONS_DIR = new URL("../../../functions", import.meta.url).pathname;
 const affected = (...files: string[]) => affectedFunctions(FUNCTIONS_DIR, files);
+
+describe("cada función se puede publicar", () => {
+  // El workflow exige que el paquete termine en "export default <handler>;":
+  // una función que además exporta otra cosa falla recién al publicarse.
+  it.each(listFunctions(FUNCTIONS_DIR))("%s", async (slug) => {
+    await expect(functionCode(FUNCTIONS_DIR, slug)).resolves.toMatch(/export default/);
+  });
+});
 
 describe("funciones a publicar en cada push", () => {
   it("el código compartido de functions/_shared no es una función", () => {
