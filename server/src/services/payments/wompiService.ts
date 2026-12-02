@@ -88,7 +88,13 @@ export async function handleWompiEvent(event: WompiEvent): Promise<WompiEventOut
   });
   if (error) throw new Error(`apply_online_subscription_payment: ${(error as { message?: string }).message ?? "error"}`);
 
-  const result = data as { result: WompiEventOutcome; organization_id?: string; months?: number; subscription_expires_at?: string };
+  const result = data as {
+    result: WompiEventOutcome;
+    organization_id?: string;
+    months?: number;
+    subscription_expires_at?: string;
+    receipt_number?: number | string | null;
+  };
   const logContext = { reference: transaction.reference, transactionId: transaction.id, status: transaction.status, organizationId: result.organization_id };
   logger.info({ ...logContext, outcome: result.result }, "wompi_event_applied");
 
@@ -98,7 +104,8 @@ export async function handleWompiEvent(event: WompiEvent): Promise<WompiEventOut
     // Pagos de otra integración o de pruebas en la misma cuenta de Wompi.
     logger.warn(logContext, "wompi_event_unknown_reference");
   } else if (result.result === "confirmed" && result.organization_id) {
-    await sendPaymentReceipts(result.organization_id, transaction, result.subscription_expires_at ?? null);
+    const receiptNumber = result.receipt_number != null ? Number(result.receipt_number) : null;
+    await sendPaymentReceipts(result.organization_id, transaction, result.subscription_expires_at ?? null, receiptNumber);
   }
   return result.result;
 }
@@ -108,7 +115,12 @@ export async function handleWompiEvent(event: WompiEvent): Promise<WompiEventOut
  * paymentReceipt.ts). Mejor esfuerzo: el pago ya quedó aplicado, así que un
  * correo que falla solo se registra y no hace que Wompi reintente.
  */
-async function sendPaymentReceipts(organizationId: string, transaction: WompiTransaction, expiresAt: string | null): Promise<void> {
+async function sendPaymentReceipts(
+  organizationId: string,
+  transaction: WompiTransaction,
+  expiresAt: string | null,
+  receiptNumber: number | null
+): Promise<void> {
   try {
     const [{ data: profile }, { data: payment }] = await Promise.all([
       insforgeAdmin.database.from("business_profiles").select("name, email").eq("organization_id", organizationId).maybeSingle(),
@@ -124,6 +136,8 @@ async function sendPaymentReceipts(organizationId: string, transaction: WompiTra
     const businessEmail = businessProfile?.email?.trim() || transaction.customer_email?.trim() || null;
     const totalCop = Number(paymentRow?.amount ?? (transaction.amount_in_cents ?? 0) / 100);
     const receipt: ReceiptData = {
+      receiptNumber: Number.isFinite(receiptNumber) ? receiptNumber : null,
+      logoUrl: env.APP_URL.startsWith("https://") ? `${env.APP_URL.replace(/\/+$/, "")}/icons/icon-192.png` : null,
       businessName: businessProfile?.name?.trim() || "tu negocio",
       businessEmail,
       concept: paymentRow?.note?.trim() || "Suscripción ReservasIA",

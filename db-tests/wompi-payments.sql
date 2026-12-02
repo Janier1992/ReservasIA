@@ -30,6 +30,12 @@ do $$ declare r jsonb; again jsonb; v_status text; v_expires timestamptz; begin
   if (select subscription_expires_at from public.organizations where id = '11111111-aaaa-0000-0000-000000000001') <> v_expires then
     raise exception 'FAIL: el reintento extendió el vencimiento otra vez';
   end if;
+  if (r ->> 'receipt_number') is null or (select receipt_number from public.subscription_payments where reference = 'RIA-1') <> (r ->> 'receipt_number')::bigint then
+    raise exception 'FAIL: el pago confirmado no recibió número de comprobante (%)', r;
+  end if;
+  if (select receipt_number from public.subscription_payments where reference = 'RIA-1') is distinct from (r ->> 'receipt_number')::bigint then
+    raise exception 'FAIL: el reintento cambió el número de comprobante';
+  end if;
   raise notice 'OK: el pago aprobado reactiva y suma un mes, una sola vez';
 end $$;
 
@@ -52,6 +58,9 @@ do $$ declare r jsonb; begin
   if public.apply_online_subscription_payment('RIA-nada', 'tx', 'APPROVED', 1) ->> 'result' <> 'not_found' then
     raise exception 'FAIL: referencia desconocida';
   end if;
+  if (select receipt_number from public.subscription_payments where reference in ('RIA-2', 'RIA-3') and receipt_number is not null limit 1) is not null then
+    raise exception 'FAIL: un pago no confirmado recibió número de comprobante';
+  end if;
   raise notice 'OK: rechazados y referencias desconocidas no tocan la suscripción';
 end $$;
 
@@ -68,6 +77,11 @@ do $$ begin
     insert into public.subscription_payments (organization_id, submitted_by, receipt_storage_path, status)
       values ('11111111-aaaa-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'x/y.png', 'confirmed');
     raise exception 'FAIL: el negocio creó un pago ya confirmado';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.subscription_payments (organization_id, submitted_by, receipt_storage_path, receipt_number)
+      values ('11111111-aaaa-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'x/y.png', 999);
+    raise exception 'FAIL: el negocio se reservó un número de comprobante';
   exception when insufficient_privilege then null; end;
   insert into public.subscription_payments (organization_id, submitted_by, receipt_storage_path)
     values ('11111111-aaaa-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'x/y.png');
