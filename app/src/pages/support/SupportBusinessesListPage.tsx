@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { subscriptionState } from "@/lib/subscription";
 import { EmptyTableRow } from "@/components/EmptyTableRow";
 import { QueryErrorState } from "@/components/QueryErrorState";
+import { SubscriptionNoticeCard } from "@/components/SubscriptionNoticeCard";
 import { businessTypeLabel } from "@/lib/businessTypes";
 import type { Organization } from "@/types/domain";
 
@@ -102,6 +103,8 @@ export function SupportBusinessesListPage() {
         <h1 className="text-2xl font-semibold">Negocios registrados</h1>
         <p className="text-sm text-muted-foreground">Estado general de cada negocio en la plataforma.</p>
       </div>
+
+      <SubscriptionNoticeCard />
 
       {isError ? (
         <QueryErrorState onRetry={() => refetch()} message="No se pudieron cargar los negocios." />
