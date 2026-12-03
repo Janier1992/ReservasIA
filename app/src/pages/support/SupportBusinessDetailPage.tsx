@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { EmptyTableRow } from "@/components/EmptyTableRow";
 import { QueryErrorState } from "@/components/QueryErrorState";
+import { ReactivateBusinessDialog } from "@/components/ReactivateBusinessDialog";
 import { reservationStatusLabel, reservationStatusVariant } from "@/lib/reservationStatus";
 import { paymentStatusLabel, paymentStatusVariant } from "@/lib/paymentStatus";
 import { isAbandonedOnlinePayment } from "@/lib/onlinePayments";
@@ -56,6 +57,7 @@ export function SupportBusinessDetailPage() {
   const [noteDraft, setNoteDraft] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [reactivateOpen, setReactivateOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [reviewingPaymentId, setReviewingPaymentId] = useState<string | null>(null);
   const [viewingReceiptId, setViewingReceiptId] = useState<string | null>(null);
@@ -182,18 +184,24 @@ export function SupportBusinessDetailPage() {
     queryClient.invalidateQueries({ queryKey: ["support-businesses"] });
   }
 
-  async function toggleOrgStatus() {
+  // Reactivar abre el diálogo del plazo de gracia (ReactivateBusinessDialog):
+  // sin mover el vencimiento, la tarea horaria lo volvería a suspender.
+  async function suspendOrg() {
     if (!org || !orgId) return;
-    const nextStatus = org.status === "active" ? "suspended" : "active";
     setUpdatingStatus(true);
-    const { error } = await insforge.database.from("organizations").update({ status: nextStatus }).eq("id", orgId);
+    const { error } = await insforge.database.from("organizations").update({ status: "suspended" }).eq("id", orgId);
     setUpdatingStatus(false);
     if (error) {
       toast.error(error.message);
       return;
     }
-    toast.success(nextStatus === "suspended" ? "Negocio suspendido: el dueño y el agente quedan bloqueados." : "Negocio reactivado.");
+    toast.success("Negocio suspendido: el dueño y el agente quedan bloqueados.");
+    refreshAfterStatusChange();
+  }
+
+  function refreshAfterStatusChange() {
     refetchOrg();
+    refetchNotes();
     queryClient.invalidateQueries({ queryKey: ["support-businesses"] });
   }
 
@@ -296,11 +304,26 @@ export function SupportBusinessDetailPage() {
           </p>
         </div>
         {org && org.status !== "cancelled" && (
-          <Button variant={org.status === "active" ? "destructive" : "outline"} size="sm" onClick={toggleOrgStatus} disabled={updatingStatus}>
+          <Button
+            variant={org.status === "active" ? "destructive" : "outline"}
+            size="sm"
+            onClick={org.status === "active" ? suspendOrg : () => setReactivateOpen(true)}
+            disabled={updatingStatus}
+          >
             {org.status === "active" ? "Suspender negocio" : "Reactivar negocio"}
           </Button>
         )}
       </div>
+
+      {org && (
+        <ReactivateBusinessDialog
+          org={org}
+          authorUserId={user?.id ?? null}
+          open={reactivateOpen}
+          onOpenChange={setReactivateOpen}
+          onDone={refreshAfterStatusChange}
+        />
+      )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card>
