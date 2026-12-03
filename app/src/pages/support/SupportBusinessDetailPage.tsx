@@ -318,7 +318,6 @@ export function SupportBusinessDetailPage() {
       {org && (
         <ReactivateBusinessDialog
           org={org}
-          authorUserId={user?.id ?? null}
           open={reactivateOpen}
           onOpenChange={setReactivateOpen}
           onDone={refreshAfterStatusChange}
