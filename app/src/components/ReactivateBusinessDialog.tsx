@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { insforge } from "@/lib/insforgeClient";
+import { functionsClient } from "@/lib/functionsClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,20 +18,18 @@ type Choice = { kind: "preset"; days: number } | { kind: "custom" };
 
 /**
  * Reactivar un negocio suspendido dándole un plazo de gracia para pagar:
- * 1, 2 o 3 días, o una fecha puntual. Cambia el estado y el vencimiento
- * (lo único que soporte puede tocar de organizations) y deja una nota de
- * soporte. Si no paga en el plazo, el server lo vuelve a suspender solo y
- * le manda los recordatorios de siempre.
+ * 1, 2 o 3 días, o una fecha puntual. La Edge Function
+ * reactivate-organization cambia el estado y el vencimiento, deja una nota
+ * de soporte y le avisa al negocio por correo hasta cuándo tiene para
+ * pagar. Si no paga en el plazo, el server lo vuelve a suspender solo.
  */
 export function ReactivateBusinessDialog({
   org,
-  authorUserId,
   open,
   onOpenChange,
   onDone
 }: {
   org: Organization;
-  authorUserId: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDone: () => void;
@@ -48,31 +46,24 @@ export function ReactivateBusinessDialog({
   async function reactivate() {
     if (!expiresAt) return;
     setSaving(true);
-    const { error: updateError } = await insforge.database
-      .from("organizations")
-      .update({ status: "active", subscription_expires_at: expiresAt.toISOString() })
-      .eq("id", org.id);
-    if (updateError) {
+    try {
+      const result = await functionsClient.post<{ expires_at: string; email_sent: boolean }>("reactivate-organization", {
+        organization_id: org.id,
+        grace_date: graceDate
+      });
+      const until = formatGraceDate(new Date(result.expires_at));
+      toast.success(
+        result.email_sent
+          ? `Negocio reactivado hasta el ${until}. Le avisamos por correo.`
+          : `Negocio reactivado hasta el ${until}. No tiene correo en su perfil: avisale por otro medio.`
+      );
+      onOpenChange(false);
+      onDone();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo reactivar el negocio.");
+    } finally {
       setSaving(false);
-      toast.error(updateError.message);
-      return;
     }
-    // Queda registrado quién dio el plazo y hasta cuándo.
-    if (authorUserId) {
-      await insforge.database.from("support_notes").insert([
-        {
-          organization_id: org.id,
-          author_user_id: authorUserId,
-          note: keepsPaidPeriod
-            ? `Reactivado. Conserva su vencimiento pagado (${formatGraceDate(expiresAt)}).`
-            : `Reactivado con plazo de gracia para pagar hasta el ${formatGraceDate(expiresAt)}, 11:59 p. m.`
-        }
-      ]);
-    }
-    setSaving(false);
-    toast.success(`Negocio reactivado hasta el ${formatGraceDate(expiresAt)}.`);
-    onOpenChange(false);
-    onDone();
   }
 
   const option = (selected: boolean) =>
@@ -87,7 +78,7 @@ export function ReactivateBusinessDialog({
         <DialogHeader>
           <DialogTitle>Reactivar negocio</DialogTitle>
           <DialogDescription>
-            Dale un plazo para ponerse al día. Si no paga antes de que termine, se vuelve a suspender solo y le llega el aviso por correo.
+            Dale un plazo para ponerse al día. Le avisamos por correo hasta cuándo tiene para pagar; si no paga, se vuelve a suspender solo.
           </DialogDescription>
         </DialogHeader>
 
