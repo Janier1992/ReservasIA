@@ -56,7 +56,8 @@ const CASES: FunctionCase[] = [
   { name: "confirm-subscription-payment", method: "POST", allowed: "support", body: { payment_id: "pay-1", action: "confirm" } },
   { name: "get-subscription-receipt-url", method: "GET", allowed: "membersOrSupport", query: { payment_id: "pay-1" } },
   { name: "wompi-checkout", method: "POST", allowed: "admins", body: { organization_id: ORG, option_id: "monthly" } },
-  { name: "send-subscription-notice", method: "POST", allowed: "support", body: { effective_date: "2026-12-03", dry_run: false } }
+  { name: "send-subscription-notice", method: "POST", allowed: "support", body: { effective_date: "2026-12-03", dry_run: false } },
+  { name: "reactivate-organization", method: "POST", allowed: "support", body: { organization_id: ORG, grace_date: "2099-01-01" } }
 ];
 
 const USERS = { owner: "user-owner", staff: "user-staff", outsider: "user-outsider" };
