@@ -1,12 +1,14 @@
 # Panel web (React/Vite) de ReservasIA servido con nginx. Se construye desde
 # la raíz del repo: en Dokploy, Build Type "Dockerfile", Docker File
-# "app/Dockerfile" y Docker Context Path ".".
+# "deploy/app.Dockerfile" y Docker Context Path ".".
 #
 # Las VITE_* quedan dentro del sitio al compilar: van como "Build Args" en
 # Dokploy (no son secretos: la clave anónima de InsForge es pública).
 # SERVER_UPSTREAM (variable de entorno, no build arg) es la URL del servidor,
 # para reenviarle la vuelta de Google Calendar (/api/integrations/google/callback).
-# Ver docs/deploy-dokploy.md.
+# Está en deploy/ y no se llama "Dockerfile" a propósito: así Railway y Vercel
+# (que siguen siendo la producción) no lo detectan ni cambian su forma de
+# construir. Ver docs/deploy-dokploy.md.
 
 FROM node:20-slim AS build
 WORKDIR /repo
@@ -32,7 +34,7 @@ RUN npm run build --workspace app
 FROM nginx:1.27-alpine
 # La plantilla se completa con SERVER_UPSTREAM al arrancar (envsubst de la imagen oficial).
 ENV SERVER_UPSTREAM=http://server:3001
-COPY app/nginx/default.conf.template /etc/nginx/templates/default.conf.template
-COPY app/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY deploy/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY deploy/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /repo/app/dist /usr/share/nginx/html
 EXPOSE 80

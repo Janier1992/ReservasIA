@@ -1,7 +1,9 @@
 # Servidor (Express) de ReservasIA. Se construye desde la raíz del repo
 # (monorepo con workspaces de npm): en Dokploy, Build Type "Dockerfile",
-# Docker File "server/Dockerfile" y Docker Context Path ".".
-# Ver docs/deploy-dokploy.md.
+# Docker File "deploy/server.Dockerfile" y Docker Context Path ".".
+# Está en deploy/ y no se llama "Dockerfile" a propósito: así Railway y Vercel
+# (que siguen siendo la producción) no lo detectan ni cambian su forma de
+# construir. Ver docs/deploy-dokploy.md.
 
 FROM node:20-slim AS build
 WORKDIR /repo

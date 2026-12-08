@@ -795,7 +795,7 @@ npm run build
 - **Compute service** (`server/`): necesita un host que mantenga un proceso Node siempre encendido — **no sirve
   Vercel** para esta parte (tareas programadas y, en modo `polling`, el poller de Telegram). Alternativas con nivel
   gratuito: Railway, Render, Fly.io; o `npx @insforge/cli compute deploy`; o un VPS con PM2.
-- **Docker / VPS con Dokploy**: `server/Dockerfile` y `app/Dockerfile` (los dos se construyen desde la raíz del
+- **Docker / VPS con Dokploy**: `deploy/server.Dockerfile` y `deploy/app.Dockerfile` (los dos se construyen desde la raíz del
   repo; el panel se sirve con nginx con las mismas reglas y cabeceras de `app/vercel.json`). Paso a paso, variables
   y el día del cambio en [`docs/deploy-dokploy.md`](docs/deploy-dokploy.md).
 - **Escalar a varias instancias**: las tareas programadas (recordatorios, encuestas, avisos de "listo",

@@ -5,12 +5,14 @@ Esta guía mueve el **servidor** (hoy en Railway) y el **panel web** (hoy en Ver
 siguen en **InsForge**: no se tocan.
 
 El repositorio es un monorepo con workspaces de npm (`app/` y `server/`). Cada parte tiene su
-Dockerfile y **los dos se construyen desde la raíz del repo**:
+Dockerfile en `deploy/` y **los dos se construyen desde la raíz del repo**. No se llaman
+`Dockerfile` a secas a propósito: así Railway y Vercel, que siguen siendo la producción hasta
+el día del cambio, no los detectan ni cambian cómo construyen.
 
 | Parte | Dockerfile | Contexto | Puerto | Healthcheck |
 |---|---|---|---|---|
-| Servidor (Express) | `server/Dockerfile` | `.` (raíz) | 3001 | `GET /api/health` |
-| Panel (Vite + nginx) | `app/Dockerfile` | `.` (raíz) | 80 | `GET /` |
+| Servidor (Express) | `deploy/server.Dockerfile` | `.` (raíz) | 3001 | `GET /api/health` |
+| Panel (Vite + nginx) | `deploy/app.Dockerfile` | `.` (raíz) | 80 | `GET /` |
 
 > Si Dokploy falla a los 1–2 segundos de empezar el deploy, casi siempre es la configuración de
 > build: falta elegir **Dockerfile**, la ruta del Dockerfile o el contexto `.`. Mirá el log del
@@ -21,7 +23,7 @@ Dockerfile y **los dos se construyen desde la raíz del repo**:
 1. En el proyecto de Dokploy: **Create Service → Application**. Nombre: `reservasia-server`.
 2. **Provider:** GitHub → repositorio `ReservasIA`, rama `main`.
 3. **Build Type:** `Dockerfile`.
-   - **Docker File:** `server/Dockerfile`
+   - **Docker File:** `deploy/server.Dockerfile`
    - **Docker Context Path:** `.`
    - **Docker Build Stage:** vacío.
 4. **Environment:** copiá **todas** las variables del servicio *server* de Railway. Las que
@@ -59,7 +61,7 @@ Dockerfile y **los dos se construyen desde la raíz del repo**:
 
 1. **Create Service → Application**. Nombre: `reservasia-app`. Mismo repositorio y rama.
 2. **Build Type:** `Dockerfile`.
-   - **Docker File:** `app/Dockerfile`
+   - **Docker File:** `deploy/app.Dockerfile`
    - **Docker Context Path:** `.`
 3. **Build Args** (en *Environment*, sección de argumentos de build; quedan dentro del sitio
    compilado, no son secretos):
@@ -109,11 +111,11 @@ Con el servidor y el panel nuevos funcionando (health en 200 y login cargando):
 ## Probar las imágenes en tu máquina
 
 ```bash
-docker build -f server/Dockerfile -t reservasia-server .
+docker build -f deploy/server.Dockerfile -t reservasia-server .
 docker run --rm -p 3001:3001 --env-file server/.env reservasia-server
 curl http://localhost:3001/api/health
 
-docker build -f app/Dockerfile -t reservasia-app \
+docker build -f deploy/app.Dockerfile -t reservasia-app \
   --build-arg VITE_INSFORGE_URL=... --build-arg VITE_INSFORGE_ANON_KEY=... --build-arg VITE_API_URL=http://localhost:3001 .
 docker run --rm -p 8080:80 -e SERVER_UPSTREAM=http://host.docker.internal:3001 reservasia-app
 ```
