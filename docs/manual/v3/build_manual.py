@@ -11,7 +11,8 @@ Conserva las páginas originales (diseño y textos) y:
     los planes y los precios (seccion-00-presentacion.html): el manual arranca por
     donde llega cada negocio;
   - inserta después de la 23 la sección 24, suscripción y pagos
-    (seccion-24-suscripcion.html), que termina con el comienzo de la 25 (seguridad);
+    (seccion-24-suscripcion.html: pago en línea con Wompi, comprobante,
+    recordatorios y plazo de gracia), que termina con el comienzo de la 25 (seguridad);
   - renumera las secciones originales 12 y 15 a 17 como 22 y 26 a 28 y corrige
     las menciones a Twilio y la versión;
   - la 26 deja de llamarse "Planes y precios sugeridos" (son comparables de
@@ -23,7 +24,7 @@ Uso (necesita PyMuPDF y la fuente Inter instalada), desde docs/manual/v3:
        (igual con seccion-00-presentacion.html, secciones-12-21-novedades.html,
        seccion-23-whatsapp-ycloud.html y seccion-24-suscripcion.html)
     2. python build_manual.py manual-base-v2.pdf indice.pdf seccion-00-presentacion.pdf secciones-12-21-novedades.pdf \
-           seccion-23-whatsapp-ycloud.pdf seccion-24-suscripcion.pdf ../Manual-de-usuario-ReservasIA-v4.pdf
+           seccion-23-whatsapp-ycloud.pdf seccion-24-suscripcion.pdf ../Manual-de-usuario-ReservasIA-v5.pdf
 """
 
 import sys
@@ -112,7 +113,7 @@ def patch_original(base: pymupdf.Document) -> None:
     replace_text(
         cover,
         pymupdf.Rect(150, r.y0 - 1, 462, r.y1 + 12),
-        f'<p style="text-align:center;font-size:12.5pt;color:{muted}">Versión del documento: noviembre 2026 · v4</p>',
+        f'<p style="text-align:center;font-size:12.5pt;color:{muted}">Versión del documento: diciembre 2026 · v5</p>',
         # Solo la línea de texto: la portada tiene un degradado y un parche más grande se notaría.
         erase=pymupdf.Rect(r.x0 - 1, r.y0, r.x1 + 1, r.y1 + 0.5),
     )
@@ -241,7 +242,7 @@ def main(
         # Todas: la sección 0 va antes de las páginas originales y corre su numeración.
         stamp_header(out[i], i + 1, with_title=i in new_pages)
 
-    out.set_metadata({**base.metadata, "title": "ReservasIA: manual de usuario (v4)"})
+    out.set_metadata({**base.metadata, "title": "ReservasIA: manual de usuario (v5)"})
     out.subset_fonts()
     out.save(out_path, garbage=4, deflate=True, deflate_images=True, deflate_fonts=True, use_objstms=1)
     print(f"{out_path}: {out.page_count} páginas")

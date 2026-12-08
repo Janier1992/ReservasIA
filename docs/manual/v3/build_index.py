@@ -24,7 +24,7 @@ rows = [
  ("Configuración avanzada y reportes", "Nequi, avisos, Google Calendar y CSV", 1),
  ("Cómo se conecta Telegram", "Paso a paso, canal activo hoy", 0),
  ("WhatsApp Business con YCloud", "Paso a paso, recordatorios y “Avisame”", 1),
- ("Suscripción y pagos", "Pagar el plan desde el panel", 1),
+ ("Suscripción y pagos", "Pago en línea, comprobante y recordatorios", 1),
  ("Seguridad y privacidad", "Aislamiento de datos por negocio", 0),
  ("Comparables de mercado", "Referencia usada al fijar precios", 0),
  ("Preguntas frecuentes", "Dudas típicas de un dueño de negocio", 0),
@@ -41,7 +41,7 @@ head = """<!doctype html>
 <head>
 <meta charset="utf-8" />
 <title>Índice</title>
-<!-- Índice del manual (v4). Lo genera build_index.py; build_manual.py reemplaza la página 2 del original por esta. -->
+<!-- Índice del manual (v5). Lo genera build_index.py; build_manual.py reemplaza la página 2 del original por esta. -->
 <link rel="stylesheet" href="manual.css" />
 <style>
   @page { margin: 38pt 42pt 30pt 42pt; }
