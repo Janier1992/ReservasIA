@@ -18,15 +18,43 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APPLY=false
 [ "${1:-}" = "--apply" ] && APPLY=true
 
-if [ -z "${SUPABASE_DB_URL:-}" ]; then
+# Sin espacios ni saltos de línea sueltos alrededor del valor pegado.
+SUPABASE_DB_URL="$(printf '%s' "${SUPABASE_DB_URL:-}" | tr -d '[:space:]')"
+if [ -z "$SUPABASE_DB_URL" ]; then
   echo "Falta SUPABASE_DB_URL." >&2
   exit 1
 fi
 
+# Revisa la forma de la cadena sin mostrarla (lleva la contraseña).
+if [[ ! "$SUPABASE_DB_URL" =~ ^postgres(ql)?:// ]]; then
+  if [[ "$SUPABASE_DB_URL" =~ ^https?:// ]]; then
+    echo "SUPABASE_DB_URL tiene la URL del proyecto (https://...), no la cadena de conexión: Connect → Direct → Session pooler (empieza con postgresql://)." >&2
+  else
+    echo "SUPABASE_DB_URL no empieza con postgresql://: copiala de Connect → Direct → Session pooler, sin comillas." >&2
+  fi
+  exit 1
+fi
+db_user="$(sed -E 's#^postgres(ql)?://([^:@/]*).*#\2#' <<<"$SUPABASE_DB_URL")"
+db_host="$(sed -E 's#^.*@([^:/?]*).*#\1#' <<<"$SUPABASE_DB_URL")"
+if [[ "$SUPABASE_DB_URL" == *"[YOUR-PASSWORD]"* ]]; then
+  echo "SUPABASE_DB_URL todavía dice [YOUR-PASSWORD]: reemplazalo (con los corchetes) por la contraseña de la base." >&2
+  exit 1
+fi
+if [[ "$db_host" == *pooler.supabase.com && "$db_user" != postgres.* ]]; then
+  echo "SUPABASE_DB_URL usa el pooler ($db_host) con el usuario '$db_user': tiene que ser 'postgres.<ref del proyecto>', como en Connect → Session pooler." >&2
+  exit 1
+fi
+echo "Conectando a $db_host como $db_user."
+
 PSQL=(psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -X -q)
 
-"${PSQL[@]}" -c "set client_min_messages = warning; create schema if not exists supabase_migrations;
-  create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);"
+if ! "${PSQL[@]}" -c "set client_min_messages = warning; create schema if not exists supabase_migrations;
+  create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);"; then
+  echo "No se pudo conectar. Si dice 'password authentication failed': la contraseña no es la de la base (se cambia en" >&2
+  echo "Project Settings → Database → Reset database password; mejor solo letras y números, porque símbolos como @ # / ? %" >&2
+  echo "rompen la cadena si no van codificados)." >&2
+  exit 1
+fi
 
 applied="$("${PSQL[@]}" -At -c "select version from supabase_migrations.schema_migrations")"
 

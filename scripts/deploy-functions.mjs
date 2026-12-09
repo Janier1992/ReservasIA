@@ -21,11 +21,15 @@ import { functionCode, listFunctions } from "./function-bundle.mjs";
 /** Versión fija de la CLI de Supabase (rama v2 estable). */
 const SUPABASE_CLI = "supabase@2.122.1";
 
-const projectRef = process.env.SUPABASE_PROJECT_REF ?? "";
-if (!projectRef || !process.env.SUPABASE_ACCESS_TOKEN) {
+// Sin espacios ni saltos de línea sueltos: un secreto pegado con un espacio
+// de más daba "Not Found" en todas las funciones, sin decir por qué.
+const projectRef = (process.env.SUPABASE_PROJECT_REF ?? "").trim();
+const accessToken = (process.env.SUPABASE_ACCESS_TOKEN ?? "").trim();
+if (!projectRef || !accessToken) {
   console.error("Faltan SUPABASE_ACCESS_TOKEN o SUPABASE_PROJECT_REF.");
   process.exit(1);
 }
+await checkProjectAccess(projectRef, accessToken);
 
 const rootDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const functionsDir = path.join(rootDir, "functions");
@@ -52,7 +56,7 @@ try {
     const result = spawnSync(
       "npx",
       ["-y", SUPABASE_CLI, "functions", "deploy", slug, "--project-ref", projectRef, "--no-verify-jwt", "--use-api", "--workdir", workdir],
-      { stdio: "inherit", cwd: workdir }
+      { stdio: "inherit", cwd: workdir, env: { ...process.env, SUPABASE_ACCESS_TOKEN: accessToken } }
     );
     if (result.status !== 0) {
       failed = true;
@@ -66,3 +70,50 @@ try {
 }
 
 process.exit(failed ? 1 : 0);
+
+/**
+ * Antes de publicar, confirma que el token ve el proyecto. Si no, explica qué
+ * revisar sin mostrar ningún secreto. El ref y el nombre del proyecto no son
+ * secretos: el ref va en la URL pública del proyecto que usa el panel.
+ */
+async function checkProjectAccess(ref, token) {
+  const shape = [];
+  if (ref.includes("://")) shape.push("incluye 'https://'");
+  if (ref.includes("supabase.co")) shape.push("incluye 'supabase.co'");
+  if (/[A-Z]/.test(ref)) shape.push("tiene mayúsculas");
+  if (/\s/.test(ref)) shape.push("tiene espacios");
+  if (!/^[a-z0-9]{20}$/.test(ref)) {
+    const detail = shape.length > 0 ? `: ${shape.join(", ")}` : "";
+    console.error(
+      `SUPABASE_PROJECT_REF no tiene la forma de un id de proyecto (20 letras minúsculas y números; tiene ${ref.length} caracteres${detail}). ` +
+        "Es solo lo que va entre 'https://' y '.supabase.co' en la URL del proyecto."
+    );
+    process.exit(1);
+  }
+
+  const headers = { Authorization: `Bearer ${token}` };
+  const res = await fetch("https://api.supabase.com/v1/projects", { headers }).catch(() => null);
+  if (!res) {
+    console.warn("! No se pudo consultar la API de Supabase para revisar el proyecto; se intenta publicar igual.");
+    return;
+  }
+  if (res.status === 401) {
+    console.error("SUPABASE_ACCESS_TOKEN no es válido o se revocó: creá otro en supabase.com/dashboard/account/tokens (empieza con 'sbp_').");
+    process.exit(1);
+  }
+  if (!res.ok) {
+    console.warn(`! La API de Supabase respondió ${res.status} al listar proyectos; se intenta publicar igual.`);
+    return;
+  }
+  const projects = (await res.json()).map((project) => ({ ref: project.ref ?? project.id, name: project.name }));
+  if (projects.some((project) => project.ref === ref)) {
+    console.log(`Proyecto: ${projects.find((project) => project.ref === ref).name} (${ref}).`);
+    return;
+  }
+  const visible = projects.length > 0 ? projects.map((project) => `${project.name} (${project.ref})`).join(", ") : "ninguno";
+  console.error(
+    `El token no tiene acceso a un proyecto con el ref ${ref}. Proyectos que ve este token: ${visible}. ` +
+      "Copiá en SUPABASE_PROJECT_REF el ref correcto de esa lista, o creá el token con la cuenta dueña del proyecto."
+  );
+  process.exit(1);
+}
