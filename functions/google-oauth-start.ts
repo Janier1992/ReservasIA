@@ -5,7 +5,6 @@
 // ver PRP) pueda confiar en qué organización inició el flujo sin volver a
 // pedir autenticación (Google redirige el navegador directo al backend).
 import { createUserClient } from "./_shared/backend.ts";
-import { google } from "npm:googleapis";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +16,7 @@ function jsonResponse(body: unknown, status: number) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS_HEADERS, "Content-Type": "application/json" } });
 }
 
+const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const SCOPES = ["https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/userinfo.email"];
 
 async function signState(organizationId: string, secret: string): Promise<string> {
@@ -58,14 +58,19 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: { code: "FORBIDDEN" } }, 403);
   }
 
-  const oauthClient = new google.auth.OAuth2(
-    Deno.env.get("GOOGLE_CLIENT_ID"),
-    Deno.env.get("GOOGLE_CLIENT_SECRET"),
-    Deno.env.get("GOOGLE_REDIRECT_URI")
-  );
-
   const state = await signState(organizationId, Deno.env.get("OAUTH_STATE_SECRET")!);
-  const authUrl = oauthClient.generateAuthUrl({ access_type: "offline", prompt: "consent", scope: SCOPES, state });
+  // La misma URL que arma googleapis (generateAuthUrl), sin cargar esa librería:
+  // es tan grande que Supabase no logra empaquetar la función con ella.
+  const authUrl = new URL(GOOGLE_AUTH_URL);
+  authUrl.search = new URLSearchParams({
+    access_type: "offline",
+    prompt: "consent",
+    scope: SCOPES.join(" "),
+    state,
+    response_type: "code",
+    client_id: Deno.env.get("GOOGLE_CLIENT_ID") ?? "",
+    redirect_uri: Deno.env.get("GOOGLE_REDIRECT_URI") ?? ""
+  }).toString();
 
-  return jsonResponse({ url: authUrl }, 200);
+  return jsonResponse({ url: authUrl.toString() }, 200);
 }
