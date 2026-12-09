@@ -10,7 +10,7 @@
 # (que siguen siendo la producción) no lo detectan ni cambian su forma de
 # construir. Ver docs/deploy-dokploy.md.
 
-FROM node:20-slim AS build
+FROM node:22-slim AS build
 WORKDIR /repo
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_ANON_KEY
