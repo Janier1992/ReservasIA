@@ -1,5 +1,4 @@
 import { createAdminClient, createUserClient } from "./_shared/backend.ts";
-import { google } from "npm:googleapis";
 import { tryDecryptCredentials } from "./_shared/credentialsCrypto.ts";
 
 const CORS_HEADERS = {
@@ -61,8 +60,14 @@ export default async function handler(req: Request): Promise<Response> {
   const accessToken = credentials.access_token as string | undefined;
   if (accessToken) {
     try {
-      const oauthClient = new google.auth.OAuth2();
-      await oauthClient.revokeToken(accessToken);
+      // Lo mismo que revokeToken de googleapis, sin cargar esa librería (Supabase no logra empaquetarla).
+      const res = await fetch("https://oauth2.googleapis.com/revoke", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: accessToken }),
+        signal: AbortSignal.timeout(10_000)
+      });
+      if (!res.ok) console.warn("google_revoke_token_failed", { status: res.status });
     } catch (err) {
       console.warn("google_revoke_token_failed", err);
     }

@@ -11,7 +11,6 @@ export default defineConfig({
     alias: {
       "npm:@supabase/supabase-js@2.119.2": stub("fakeSupabase.ts"),
       "npm:openai": stub("anyModule.ts"),
-      "npm:googleapis": stub("anyModule.ts"),
       "npm:date-fns-tz": "date-fns-tz",
       "npm:date-fns": "date-fns"
     }
