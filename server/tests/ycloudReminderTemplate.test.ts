@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 /**
  * Recordatorios por WhatsApp con YCloud: la plantilla se crea sola la primera
@@ -7,10 +7,10 @@ import { createInsforgeMock } from "./helpers/insforgeMock.js";
  * reemplaza por un fetch simulado: nunca se llama a la API real.
  */
 
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -49,7 +49,7 @@ const calls = (fetchMock: ReturnType<typeof mockYCloud>) =>
 
 /** El metadata que se guardó en integrations (si se guardó algo). */
 function savedMetadata(): Record<string, unknown> | undefined {
-  const updates = insforgeMockInstance.database.from.mock.results
+  const updates = backendMockInstance.database.from.mock.results
     .map((r) => r.value as { update: ReturnType<typeof vi.fn> })
     .flatMap((query) => query.update.mock.calls);
   return (updates.at(-1)?.[0] as { metadata?: Record<string, unknown> } | undefined)?.metadata;
@@ -59,7 +59,7 @@ const TEMPLATE_PATH = `GET /whatsapp/templates/waba-1/${REMINDER_TEMPLATE_NAME}/
 const SENT = { "POST /whatsapp/messages/sendDirectly": { body: { id: "m-1", wamid: "wamid.1", status: "accepted" } } };
 
 beforeEach(() => {
-  insforgeMockInstance = createInsforgeMock({ integrations: { data: null, error: null }, inbound_message_claims: { data: null, error: null } });
+  backendMockInstance = createBackendMock({ integrations: { data: null, error: null }, inbound_message_claims: { data: null, error: null } });
 });
 
 afterEach(() => {

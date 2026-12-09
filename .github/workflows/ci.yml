@@ -30,8 +30,8 @@ jobs:
       # relleno: acá solo se valida que compile, no se despliega.
       - run: npm run build
         env:
-          VITE_INSFORGE_URL: https://ci.invalid
-          VITE_INSFORGE_ANON_KEY: ci-placeholder
+          VITE_SUPABASE_URL: https://ci.invalid
+          VITE_SUPABASE_ANON_KEY: ci-placeholder
       # Falla con vulnerabilidades altas o críticas en producción, salvo las
       # aceptadas con motivo y fecha de revisión en scripts/audit-check.mjs.
       - name: Dependencias sin vulnerabilidades altas
@@ -51,12 +51,12 @@ jobs:
         run: npx playwright install --with-deps chromium
         working-directory: app
       # La app se compila apuntando a direcciones simuladas: las pruebas
-      # (app/e2e) responden por el servidor y por InsForge, sin datos reales.
+      # (app/e2e) responden por el servidor y por Supabase, sin datos reales.
       - run: npm run build -w app
         env:
           VITE_API_URL: https://api.e2e.test
-          VITE_INSFORGE_URL: https://insforge.e2e.test
-          VITE_INSFORGE_ANON_KEY: e2e
+          VITE_SUPABASE_URL: https://supabase.e2e.test
+          VITE_SUPABASE_ANON_KEY: e2e
       - run: npm run e2e -w app
       - uses: actions/upload-artifact@v7
         if: failure()

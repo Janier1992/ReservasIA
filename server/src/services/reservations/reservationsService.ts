@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { reportFailure } from "../../lib/alerts.js";
 import { AppError, ErrorCodes, mapPostgresErrorMessage } from "../../utils/AppError.js";
@@ -29,7 +29,7 @@ export async function claimReservationSync(
   mark: ReservationSyncMark,
   { onError, now = new Date() }: { onError: "announce" | "skip"; now?: Date }
 ): Promise<boolean> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("reservations")
     .update({ [mark]: now.toISOString() })
     .eq("id", reservationId)
@@ -53,7 +53,7 @@ export async function announceCreatedReservation(reservation: Reservation): Prom
   try {
     const googleEventId = await createCalendarEvent(reservation, { notifyCustomer: !emailed });
     if (googleEventId) {
-      await insforgeAdmin.database.from("reservations").update({ google_event_id: googleEventId }).eq("id", reservation.id);
+      await backend.database.from("reservations").update({ google_event_id: googleEventId }).eq("id", reservation.id);
       reservation.google_event_id = googleEventId;
     }
   } catch (googleError) {
@@ -68,7 +68,7 @@ export async function announceCreatedReservation(reservation: Reservation): Prom
 /**
  * El cliente dio (o corrigió) su correo después de que la reserva ya se creó:
  * le manda la confirmación a ese correo. Si el correo del negocio no sale
- * (por ejemplo, InsForge no tiene envío habilitado), lo agrega como invitado
+ * (por ejemplo, Brevo no está configurado), lo agrega como invitado
  * al evento de Google Calendar para que Google le mande la invitación.
  * Devuelve true si salió por alguno de los dos caminos.
  */
@@ -119,7 +119,7 @@ export interface CreateReservationInput {
 }
 
 export async function createReservation(input: CreateReservationInput): Promise<Reservation> {
-  const { data, error } = await insforgeAdmin.database.rpc("book_reservation", {
+  const { data, error } = await backend.database.rpc("book_reservation", {
     p_organization_id: input.organizationId,
     p_customer_id: input.customerId,
     p_service_id: input.serviceId,
@@ -154,7 +154,7 @@ export async function createReservation(input: CreateReservationInput): Promise<
 }
 
 export async function cancelReservation(reservationId: string): Promise<Reservation> {
-  const { data, error } = await insforgeAdmin.database.rpc("cancel_reservation", { p_reservation_id: reservationId });
+  const { data, error } = await backend.database.rpc("cancel_reservation", { p_reservation_id: reservationId });
   if (error) translateRpcError(error);
   const reservation = data as Reservation;
   // Si ya estaba cancelada (y avisada), no se le escribe de nuevo al cliente.
@@ -169,7 +169,7 @@ export async function rescheduleReservation(
   newStartAt: Date,
   newEndAt: Date
 ): Promise<Reservation> {
-  const { data, error } = await insforgeAdmin.database.rpc("reschedule_reservation", {
+  const { data, error } = await backend.database.rpc("reschedule_reservation", {
     p_reservation_id: reservationId,
     p_new_start_at: newStartAt.toISOString(),
     p_new_end_at: newEndAt.toISOString()
@@ -204,7 +204,7 @@ export async function markAwaitingPaymentAsAwaitingConfirmation(
   organizationId: string,
   customerId: string
 ): Promise<Reservation | null> {
-  const { data: candidate } = await insforgeAdmin.database
+  const { data: candidate } = await backend.database
     .from("reservations")
     .select("*")
     .eq("organization_id", organizationId)
@@ -217,7 +217,7 @@ export async function markAwaitingPaymentAsAwaitingConfirmation(
 
   if (!candidate) return null;
 
-  const { data: updated, error } = await insforgeAdmin.database
+  const { data: updated, error } = await backend.database
     .from("reservations")
     .update({ payment_status: "awaiting_confirmation" })
     .eq("id", candidate.id)
@@ -229,7 +229,7 @@ export async function markAwaitingPaymentAsAwaitingConfirmation(
 }
 
 export async function getReservationById(organizationId: string, reservationId: string): Promise<Reservation> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("reservations")
     .select("*")
     .eq("organization_id", organizationId)

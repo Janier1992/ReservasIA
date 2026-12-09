@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Gift } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CUSTOMER_PLAN_STATUS_LABEL, PLAN_KIND_LABEL, planBalanceText, planProgress } from "@/lib/plans";
@@ -29,7 +29,7 @@ export function CustomerPlanCard({ plan, canManage, showCustomer, onChanged }: P
 
   async function setStatus(status: "redeemed" | "cancelled", success: string) {
     setBusy(true);
-    const { error } = await insforge.database.from("customer_plans").update({ status }).eq("id", plan.id).eq("status", plan.status);
+    const { error } = await supabase.from("customer_plans").update({ status }).eq("id", plan.id).eq("status", plan.status);
     setBusy(false);
     if (error) {
       toast.error(error.message ?? "No se pudo actualizar el plan.");

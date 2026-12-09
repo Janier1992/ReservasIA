@@ -6,7 +6,7 @@ import { makeData } from "./helpers/agentPromptData.js";
  * instrucciones del agente y en el correo de confirmación.
  */
 
-vi.mock("../src/lib/insforge.js", () => ({ insforgeAdmin: {} }));
+vi.mock("../src/lib/backend.js", () => ({ backend: {} }));
 
 const { businessMapsUrl } = await import("../src/utils/location.js");
 const { buildSystemPrompt } = await import("../src/services/agent/systemPrompt.js");

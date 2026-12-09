@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { formatTicket } from "@/lib/walkIns";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -73,7 +73,7 @@ export function WalkInRegisterForm({ organizationId, services, showPartySize, on
       return;
     }
     setSaving(true);
-    const { data, error } = await insforge.database.from("walk_ins").insert([
+    const { data, error } = await supabase.from("walk_ins").insert([
       {
         organization_id: organizationId,
         customer_name: form.name.trim(),

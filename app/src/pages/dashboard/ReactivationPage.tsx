@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MessageCircle, Send, X } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { functionsClient } from "@/lib/functionsClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useBusinessBranding } from "@/hooks/useBusinessBranding";
@@ -50,7 +50,7 @@ export function ReactivationPage() {
     queryKey: ["business-profile", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database.from("business_profiles").select("*").eq("organization_id", currentOrganizationId).single();
+      const { data, error } = await supabase.from("business_profiles").select("*").eq("organization_id", currentOrganizationId).single();
       if (error) throw error;
       return data as BusinessProfile;
     }
@@ -67,14 +67,14 @@ export function ReactivationPage() {
     queryKey,
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database.rpc("get_reactivation_candidates", { p_organization_id: currentOrganizationId });
+      const { data, error } = await supabase.rpc("get_reactivation_candidates", { p_organization_id: currentOrganizationId });
       if (error) throw error;
       return (data ?? []) as ReactivationCandidate[];
     }
   });
 
   async function record(customerId: string, channel: "whatsapp_link" | "chat" | "dismissed") {
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("reactivation_contacts")
       .insert([{ organization_id: currentOrganizationId, customer_id: customerId, channel }]);
     if (error) {
@@ -111,7 +111,7 @@ export function ReactivationPage() {
       toast.error("Indicá entre 7 y 365 días.");
       return;
     }
-    const { error } = await insforge.database.from("business_profiles").update({ reactivation_days: n }).eq("organization_id", currentOrganizationId);
+    const { error } = await supabase.from("business_profiles").update({ reactivation_days: n }).eq("organization_id", currentOrganizationId);
     if (error) {
       toast.error(error.message);
       return;

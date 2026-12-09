@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,7 +57,7 @@ export function PaymentDialog({ open, onOpenChange, organizationId, draft, title
     queryKey: ["sale-services", organizationId],
     enabled: open,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("services")
         .select("*")
         .eq("organization_id", organizationId)
@@ -102,7 +102,7 @@ export function PaymentDialog({ open, onOpenChange, organizationId, draft, title
 
   async function saveItems(items: OrderItem[]) {
     setSaving(true);
-    const { error } = await insforge.database.from("payments").insert(
+    const { error } = await supabase.from("payments").insert(
       items.map((i) => ({
         organization_id: organizationId,
         amount: (i.unit_price ?? 0) * i.quantity,
@@ -138,7 +138,7 @@ export function PaymentDialog({ open, onOpenChange, organizationId, draft, title
       return;
     }
     setSaving(true);
-    const { error } = await insforge.database.from("payments").insert([
+    const { error } = await supabase.from("payments").insert([
       {
         organization_id: organizationId,
         amount: parsed,

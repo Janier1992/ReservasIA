@@ -3,7 +3,7 @@ import { google } from "googleapis";
 import { DEFAULT_OAUTH_STATE_SECRET, env, isDeployed } from "../../config/env.js";
 import { encryptCredentials } from "../../lib/credentialsCrypto.js";
 import { readIntegrationCredentials } from "../integrations/credentialsCheck.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { reportCriticalFailure } from "../../lib/alerts.js";
 import { AppError, ErrorCodes } from "../../utils/AppError.js";
@@ -49,7 +49,7 @@ function newOAuthClient() {
 }
 
 async function loadIntegration(organizationId: string): Promise<Integration | null> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("integrations")
     .select("*")
     .eq("organization_id", organizationId)
@@ -70,7 +70,7 @@ async function persistCredentials(
   metadata: Record<string, unknown>,
   status: Integration["status"]
 ) {
-  await insforgeAdmin.database.from("integrations").upsert(
+  await backend.database.from("integrations").upsert(
     [
       {
         organization_id: organizationId,
@@ -165,14 +165,14 @@ export function isGoogleScopeInsufficient(err: unknown): boolean {
  * El agente tampoco ofrece ya la invitación al calendario mientras tanto.
  */
 async function markGoogleNeedsReconnect(organizationId: string, reason: "token_expired" | "missing_calendar_scope"): Promise<void> {
-  const { data } = await insforgeAdmin.database
+  const { data } = await backend.database
     .from("integrations")
     .select("metadata")
     .eq("organization_id", organizationId)
     .eq("provider", "google_calendar")
     .maybeSingle();
   const metadata = (data?.metadata ?? {}) as Record<string, unknown>;
-  const { error } = await insforgeAdmin.database
+  const { error } = await backend.database
     .from("integrations")
     .update({ status: "error", metadata: { ...metadata, last_error: reason, last_error_at: new Date().toISOString() } })
     .eq("organization_id", organizationId)
@@ -206,7 +206,7 @@ async function withExpiredConnectionCheck<T>(organizationId: string, call: () =>
  */
 async function loadCustomerEmail(customerId: string | null): Promise<{ email: string | null; name: string | null }> {
   if (!customerId) return { email: null, name: null };
-  const { data } = await insforgeAdmin.database.from("customers").select("email, name").eq("id", customerId).maybeSingle();
+  const { data } = await backend.database.from("customers").select("email, name").eq("id", customerId).maybeSingle();
   return { email: data?.email ?? null, name: data?.name ?? null };
 }
 
@@ -230,7 +230,7 @@ function buildEventBody(reservation: Reservation, timezone: string, attendee: { 
 }
 
 async function loadOrganizationTimezone(organizationId: string): Promise<string> {
-  const { data } = await insforgeAdmin.database
+  const { data } = await backend.database
     .from("organizations")
     .select("timezone")
     .eq("id", organizationId)

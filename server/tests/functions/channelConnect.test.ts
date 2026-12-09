@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb, resetFakeDb } from "./stubs/fakeInsforge.js";
+import { fakeDb, resetFakeDb } from "./stubs/fakeSupabase.js";
 import { env } from "../../src/config/env.js";
 import { tryDecryptCredentials } from "../../src/lib/credentialsCrypto.js";
 
 /**
  * Conectar (o reconectar) Telegram y WhatsApp desde el panel: lo que guardan
- * las Edge Functions (InsForge) lo tiene que poder leer el server (Railway),
+ * las Edge Functions (Supabase) lo tiene que poder leer el server (Railway),
  * que es el que atiende los mensajes con el agente. Se prueba con claves de
  * cifrado DISTINTAS en cada lado, que es lo que pasó en producción: desde el
  * 30/10 las dos funciones guardan las credenciales sin cifrar justamente para
@@ -14,10 +14,11 @@ import { tryDecryptCredentials } from "../../src/lib/credentialsCrypto.js";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ENV: Record<string, string> = {
-  INSFORGE_BASE_URL: "https://insforge.test",
-  API_KEY: "admin-key",
+  SUPABASE_URL: "https://supabase.test",
+  SUPABASE_ANON_KEY: "anon-key",
+  SUPABASE_SERVICE_ROLE_KEY: "admin-key",
   SERVER_PUBLIC_URL: "https://server.test",
-  INTEGRATIONS_ENCRYPTION_KEY: "clave-de-insforge-distinta-a-la-de-railway"
+  INTEGRATIONS_ENCRYPTION_KEY: "clave-de-funciones-distinta-a-la-de-railway"
 };
 
 function seed(integrations: Record<string, unknown>[] = []) {
@@ -34,7 +35,7 @@ function seed(integrations: Record<string, unknown>[] = []) {
 async function call(name: string, body: Record<string, unknown>): Promise<Response> {
   const mod = (await import(`../../../functions/${name}.ts`)) as { default: (req: Request) => Promise<Response> };
   return mod.default(
-    new Request(`https://insforge.test/functions/${name}`, {
+    new Request(`https://supabase.test/functions/v1/${name}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer token-owner" },
       body: JSON.stringify(body)

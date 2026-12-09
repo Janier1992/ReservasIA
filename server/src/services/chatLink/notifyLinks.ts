@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 
 /**
  * Vincular el chat del cliente con su pedido por QR o su reserva de la página
@@ -35,7 +35,7 @@ export interface ConnectedChannels {
 
 /** Bot de Telegram y número de WhatsApp conectados del negocio. */
 export async function loadConnectedChannels(organizationId: string): Promise<ConnectedChannels> {
-  const { data } = await insforgeAdmin.database
+  const { data } = await backend.database
     .from("integrations")
     .select("provider, metadata")
     .eq("organization_id", organizationId)

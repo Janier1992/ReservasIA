@@ -1,6 +1,6 @@
 import { addMinutes, isBefore } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { AppError, ErrorCodes } from "../../utils/AppError.js";
 import type { BusinessHourPeriod, BusinessProfile, Reservation, Resource, Service } from "../../types/domain.js";
@@ -39,7 +39,7 @@ interface AvailabilityContext {
 }
 
 async function loadBusinessProfile(organizationId: string): Promise<BusinessProfile> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("business_profiles")
     .select("*")
     .eq("organization_id", organizationId)
@@ -51,7 +51,7 @@ async function loadBusinessProfile(organizationId: string): Promise<BusinessProf
 }
 
 async function loadPeriodsForDay(organizationId: string, dayOfWeek: number): Promise<BusinessHourPeriod[]> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("business_hour_periods")
     .select("*")
     .eq("organization_id", organizationId)
@@ -63,7 +63,7 @@ async function loadPeriodsForDay(organizationId: string, dayOfWeek: number): Pro
 }
 
 async function loadActiveResources(organizationId: string, resourceId?: string): Promise<Resource[]> {
-  let query = insforgeAdmin.database.from("resources").select("*").eq("organization_id", organizationId).eq("is_active", true);
+  let query = backend.database.from("resources").select("*").eq("organization_id", organizationId).eq("is_active", true);
   if (resourceId) query = query.eq("id", resourceId);
   const { data, error } = await query;
   if (error) throw new AppError(ErrorCodes.INTERNAL_ERROR, "No se pudieron cargar los recursos.", 500);
@@ -75,7 +75,7 @@ async function loadActiveReservationsForDay(
   dayStartUtc: Date,
   dayEndUtc: Date
 ): Promise<Reservation[]> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("reservations")
     .select("*")
     .eq("organization_id", organizationId)
@@ -94,7 +94,7 @@ async function loadActiveReservationsForDay(
  * preferencia, no una garantía (esa la dan los bloqueos en la base).
  */
 async function loadResourceHours(organizationId: string): Promise<ResourceHourPeriod[]> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("resource_hour_periods")
     .select("resource_id, day_of_week, opening_time, closing_time")
     .eq("organization_id", organizationId);
@@ -107,7 +107,7 @@ async function loadResourceHours(organizationId: string): Promise<ResourceHourPe
 
 /** Bloqueos que tocan el día. Si fallan, la base igual rechaza la reserva (TIME_BLOCKED). */
 async function loadBlocksForDay(organizationId: string, dayStartUtc: Date, dayEndUtc: Date): Promise<ScheduleBlock[]> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("schedule_blocks")
     .select("resource_id, starts_at, ends_at")
     .eq("organization_id", organizationId)
@@ -122,7 +122,7 @@ async function loadBlocksForDay(organizationId: string, dayStartUtc: Date, dayEn
 
 async function resolveServiceDuration(organizationId: string, serviceId?: string, fallback = 60): Promise<number> {
   if (!serviceId) return fallback;
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("services")
     .select("*")
     .eq("organization_id", organizationId)

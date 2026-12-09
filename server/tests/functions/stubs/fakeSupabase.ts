@@ -1,5 +1,5 @@
 /**
- * Doble de "npm:@insforge/sdk" para probar las Edge Functions de functions/
+ * Doble de "npm:@supabase/supabase-js" (lo usa functions/_shared/backend.ts) para probar las Edge Functions de functions/
  * con Node: una base en memoria con filtros simples. El cliente de usuario
  * respeta lo mínimo de RLS que las funciones usan para decidir permisos
  * (solo ve las organizaciones de las que es miembro); el admin ve todo.
@@ -77,28 +77,31 @@ function query(table: string, userId: string | null) {
 function client(userId: string | null) {
   return {
     auth: {
-      getCurrentUser: async () => ({ data: { user: userId ? { id: userId, email: `${userId}@test.local` } : null }, error: null })
+      getUser: async (jwt?: string) => {
+        const id = jwt ? (fakeDb.tokens[jwt] ?? null) : userId;
+        return id
+          ? { data: { user: { id, email: `${id}@test.local` } }, error: null }
+          : { data: { user: null }, error: { message: "invalid JWT" } };
+      }
     },
-    database: {
-      from: (table: string) => query(table, userId),
-      rpc: async () => ({ data: null, error: null })
-    },
+    from: (table: string) => query(table, userId),
+    rpc: async () => ({ data: null, error: null }),
     storage: {
       from: () => ({
-        upload: async () => ({ data: { key: "k" }, error: null }),
+        upload: async () => ({ data: { path: "k" }, error: null }),
         createSignedUrl: async () => ({ data: { signedUrl: "https://signed.test" }, error: null }),
         download: async () => ({ data: null, error: null })
       })
-    },
-    emails: { send: async () => ({ data: {}, error: null }) },
-    functions: { invoke: async () => ({ data: null, error: null }) }
+    }
   };
 }
 
-export function createClient(options: { accessToken?: string | null } = {}) {
-  return client(options.accessToken ? (fakeDb.tokens[options.accessToken] ?? null) : null);
-}
-
-export function createAdminClient() {
-  return client(null);
+/**
+ * Igual que supabase-js: el cliente de usuario lleva su token en la cabecera
+ * Authorization; el admin (service_role) no lleva ninguno y ve todo.
+ */
+export function createClient(_url: string, _key: string, options: { global?: { headers?: Record<string, string> } } = {}) {
+  const authorization = options.global?.headers?.Authorization ?? "";
+  const token = authorization.replace(/^Bearer /, "");
+  return client(token ? (fakeDb.tokens[token] ?? null) : null);
 }

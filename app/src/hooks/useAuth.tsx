@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { insforge } from "@/lib/insforgeClient";
-import { mayHaveSession, rememberSession } from "@/lib/sessionHint";
+import type { User } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabaseClient";
+import { env } from "@/lib/env";
 
 interface AuthUser {
   id: string;
@@ -16,10 +17,10 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
-  /** Cómo manda InsForge la recuperación: un código para escribir o un enlace para abrir. */
-  getResetPasswordMethod: () => Promise<"code" | "link">;
-  exchangeResetCode: (email: string, code: string) => Promise<string>;
-  resetPassword: (newPassword: string, otp: string) => Promise<void>;
+  /** Verifica el código de recuperación; deja una sesión temporal para poder cambiar la contraseña. */
+  exchangeResetCode: (email: string, code: string) => Promise<void>;
+  /** Guarda la contraseña nueva del usuario de la sesión de recuperación y la cierra. */
+  resetPassword: (newPassword: string) => Promise<void>;
   refreshUser: () => Promise<void>;
   /** Proveedores de OAuth habilitados en el backend (ej. ["google", "github"]). */
   getOAuthProviders: () => Promise<string[]>;
@@ -33,9 +34,28 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function unwrap<T>(result: { data: T | null; error: { message?: string } | null }): T {
+/** Devuelve data o lanza el error de Supabase como Error con su mensaje. */
+function unwrap<R extends { data: unknown; error: { message?: string } | null }>(result: R): R["data"] {
   if (result.error) throw new Error(result.error.message ?? "Ocurrió un error inesperado.");
-  return result.data as T;
+  return result.data;
+}
+
+function toAuthUser(user: User | null | undefined): AuthUser | null {
+  return user ? { id: user.id, email: user.email ?? "" } : null;
+}
+
+/** Proveedores externos habilitados, según la configuración pública de Supabase Auth. */
+async function fetchOAuthProviders(): Promise<string[]> {
+  try {
+    const res = await fetch(`${env.SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: env.SUPABASE_ANON_KEY } });
+    if (!res.ok) return [];
+    const settings = (await res.json()) as { external?: Record<string, boolean> };
+    return Object.entries(settings.external ?? {})
+      .filter(([provider, enabled]) => enabled && provider !== "email" && provider !== "phone" && provider !== "anonymous_users")
+      .map(([provider]) => provider);
+  } catch {
+    return [];
+  }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -43,18 +63,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   async function hydrate() {
-    // Sin señales de sesión no se pregunta: evita el 401 de /api/auth/refresh para visitantes nuevos.
-    if (!mayHaveSession()) {
-      setUser(null);
-      return;
-    }
-    const { data, error } = await insforge.auth.getCurrentUser();
-    setUser(error ? null : (data?.user as AuthUser | null) ?? null);
+    // getSession lee la sesión guardada (sin red); la valida y renueva el cliente cuando hace falta.
+    const { data } = await supabase.auth.getSession();
+    setUser(toAuthUser(data.session?.user));
   }
-
-  useEffect(() => {
-    if (!loading) rememberSession(user !== null);
-  }, [user, loading]);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,12 +74,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await hydrate();
       if (!cancelled) setLoading(false);
     })();
-    const unsubscribe = insforge.auth.onAuthStateChange(() => {
-      hydrate();
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(toAuthUser(session?.user));
     });
     return () => {
       cancelled = true;
-      unsubscribe();
+      data.subscription.unsubscribe();
     };
   }, []);
 
@@ -76,68 +88,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     signUp: async (email, password, fullName) => {
       const result = unwrap(
-        await insforge.auth.signUp({
+        await supabase.auth.signUp({
           email,
           password,
-          name: fullName,
-          redirectTo: `${window.location.origin}/login`
+          options: { data: { name: fullName }, emailRedirectTo: `${window.location.origin}/login` }
         })
       );
-      if (!result.requireEmailVerification && result.user) {
-        setUser(result.user as AuthUser);
-      }
-      return { requireEmailVerification: !!result.requireEmailVerification };
+      // Con la confirmación de correo activada, Supabase no devuelve sesión hasta verificar el código.
+      if (result.session) setUser(toAuthUser(result.user));
+      return { requireEmailVerification: !result.session };
     },
     verifyEmailCode: async (email, otp) => {
-      const result = unwrap(await insforge.auth.verifyEmail({ email, otp }));
-      setUser(result.user as AuthUser);
+      const result = unwrap(await supabase.auth.verifyOtp({ email, token: otp.trim(), type: "email" }));
+      setUser(toAuthUser(result.user));
     },
     resendVerificationEmail: async (email) => {
-      unwrap(await insforge.auth.resendVerificationEmail({ email, redirectTo: `${window.location.origin}/login` }));
+      unwrap(await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${window.location.origin}/login` } }));
     },
     signIn: async (email, password) => {
-      const result = unwrap(await insforge.auth.signInWithPassword({ email, password }));
-      setUser(result.user as AuthUser);
+      const result = unwrap(await supabase.auth.signInWithPassword({ email, password }));
+      setUser(toAuthUser(result.user));
     },
     signOut: async () => {
-      await insforge.auth.signOut();
+      await supabase.auth.signOut();
       setUser(null);
     },
     sendPasswordReset: async (email) => {
-      unwrap(
-        await insforge.auth.sendResetPasswordEmail({ email, redirectTo: `${window.location.origin}/reset-password` })
-      );
-    },
-    getResetPasswordMethod: async () => {
-      // Si no se puede leer la configuración, se asume código: es lo que
-      // InsForge usa por defecto y la pantalla de código sigue sirviendo.
-      const { data } = await insforge.auth.getPublicAuthConfig();
-      return data?.resetPasswordMethod === "link" ? "link" : "code";
+      unwrap(await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` }));
     },
     exchangeResetCode: async (email, code) => {
-      const result = unwrap(await insforge.auth.exchangeResetPasswordToken({ email, code }));
-      return result.token;
+      unwrap(await supabase.auth.verifyOtp({ email, token: code.trim(), type: "recovery" }));
     },
-    resetPassword: async (newPassword, otp) => {
-      unwrap(await insforge.auth.resetPassword({ newPassword, otp }));
+    resetPassword: async (newPassword) => {
+      unwrap(await supabase.auth.updateUser({ password: newPassword }));
+      // Como antes: después de cambiarla se entra de nuevo con la contraseña nueva.
+      await supabase.auth.signOut();
+      setUser(null);
     },
     refreshUser: hydrate,
-    getOAuthProviders: async () => {
-      const { data } = await insforge.auth.getPublicAuthConfig();
-      return data?.oAuthProviders ?? [];
-    },
+    getOAuthProviders: fetchOAuthProviders,
     signInWithOAuth: async (provider) => {
-      const { error } = await insforge.auth.signInWithOAuth(provider, {
-        redirectTo: `${window.location.origin}/dashboard`
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: provider as Parameters<typeof supabase.auth.signInWithOAuth>[0]["provider"],
+        options: { redirectTo: `${window.location.origin}/dashboard` }
       });
       if (error) throw new Error(error.message ?? "No se pudo iniciar sesión.");
     },
     sendLoginCode: async (email) => {
-      unwrap(await insforge.auth.signInWithOtp({ email }));
+      unwrap(await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: false } }));
     },
     signInWithLoginCode: async (email, otp) => {
-      const result = unwrap(await insforge.auth.verifyOtp({ email, otp }));
-      setUser(result.user as AuthUser);
+      const result = unwrap(await supabase.auth.verifyOtp({ email, token: otp.trim(), type: "email" }));
+      setUser(toAuthUser(result.user));
     }
   };
 

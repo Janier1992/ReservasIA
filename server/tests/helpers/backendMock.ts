@@ -4,14 +4,14 @@ type RawResponse = { data: unknown; error: unknown };
 export type TableResponse = RawResponse | RawResponse[] | (() => RawResponse);
 
 /**
- * Mock mínimo pero fiel del cliente @insforge/sdk (database module, con la
+ * Mock mínimo pero fiel del cliente de Supabase (supabase-js, con la
  * misma forma que postgrest-js): soporta el estilo fluido
  * `.from(table).select().eq().order()...` y resuelve según una tabla de
  * respuestas por nombre de tabla. Suficiente para tests unitarios de
  * servicios que no necesitan validar los filtros exactos aplicados, sólo el
  * resultado que "la base de datos" devolvería en cada escenario.
  */
-export function createInsforgeMock(responses: Record<string, TableResponse>, rpcResponses: Record<string, TableResponse> = {}) {
+export function createBackendMock(responses: Record<string, TableResponse>, rpcResponses: Record<string, TableResponse> = {}) {
   const cursors = new Map<string, number>();
 
   function resolveResponse(table: string): RawResponse {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, MessageSquare, UserPlus, Bot, MessageCircle, CalendarDays, Send, TrendingUp } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useCurrentBusinessTheme } from "@/hooks/useBusinessTheme";
 import { useBusinessBranding } from "@/hooks/useBusinessBranding";
@@ -78,30 +78,30 @@ export function DashboardHome() {
       endOfDay.setHours(23, 59, 59, 999);
 
       const [today, upcoming, pendingConversations, newCustomers, agent] = await Promise.all([
-        insforge.database
+        supabase
           .from("reservations")
           .select("id", { count: "exact", head: true })
           .eq("organization_id", currentOrganizationId)
           .gte("start_at", startOfDay.toISOString())
           .lte("start_at", endOfDay.toISOString())
           .in("status", ["pending", "confirmed"]),
-        insforge.database
+        supabase
           .from("reservations")
           .select("id", { count: "exact", head: true })
           .eq("organization_id", currentOrganizationId)
           .gt("start_at", endOfDay.toISOString())
           .in("status", ["pending", "confirmed"]),
-        insforge.database
+        supabase
           .from("conversations")
           .select("id", { count: "exact", head: true })
           .eq("organization_id", currentOrganizationId)
           .eq("status", "active"),
-        insforge.database
+        supabase
           .from("customers")
           .select("id", { count: "exact", head: true })
           .eq("organization_id", currentOrganizationId)
           .gte("created_at", new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()),
-        insforge.database.from("agents").select("*").eq("organization_id", currentOrganizationId).maybeSingle()
+        supabase.from("agents").select("*").eq("organization_id", currentOrganizationId).maybeSingle()
       ]);
 
       return {
@@ -119,7 +119,7 @@ export function DashboardHome() {
     queryKey: ["integrations-summary", currentOrganizationId],
     enabled: !!currentOrganizationId && (currentRole === "owner" || currentRole === "admin"),
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("integrations")
         .select("provider, status")
         .eq("organization_id", currentOrganizationId);
@@ -145,7 +145,7 @@ export function DashboardHome() {
     enabled: !!currentOrganizationId,
     queryFn: async () => {
       const since = new Date(Date.now() - Number(periodDays) * 24 * 60 * 60 * 1000);
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("reservations")
         .select("status, start_at, services(name, price, currency)")
         .eq("organization_id", currentOrganizationId)

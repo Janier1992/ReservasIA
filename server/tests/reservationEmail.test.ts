@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { createInsforgeMock, type TableResponse } from "./helpers/insforgeMock.js";
+import { createBackendMock, type TableResponse } from "./helpers/backendMock.js";
 import type { Reservation } from "../src/types/domain.js";
 
-let db: ReturnType<typeof createInsforgeMock>;
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
+let db: ReturnType<typeof createBackendMock>;
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
     return db;
   }
 }));
+const sendMock = vi.fn(async (_email: { to: string; subject: string; html: string; replyTo?: string }) => ({ ok: true, provider: "brevo" }));
+vi.mock("../src/lib/mailer.js", () => ({ sendEmail: (email: never) => sendMock(email) }));
 
 const { buildReservationEmail, escapeHtml, googleCalendarLink } = await import("../src/services/notifications/reservationEmailTemplate.js");
 const { sendReservationEmail } = await import("../src/services/notifications/reservationEmailService.js");
@@ -79,7 +81,8 @@ describe("sendReservationEmail", () => {
   } as Reservation;
 
   function useDb(customer: unknown, overrides: Record<string, TableResponse> = {}) {
-    db = createInsforgeMock({
+    sendMock.mockClear();
+    db = createBackendMock({
       customers: ok(customer),
       business_profiles: ok({ name: "Antojitos Fast Food", logo_url: null, tagline: null, address: null, phone: null, email: "hola@antojitos.co", cancellation_policy: null }),
       organizations: ok({ name: "Antojitos", timezone: "America/Bogota" }),
@@ -91,7 +94,7 @@ describe("sendReservationEmail", () => {
   it("envía al cliente el correo con la marca del negocio", async () => {
     useDb({ email: "cliente@test.com", name: "Jhanier" });
     expect(await sendReservationEmail(reservation, "confirmed")).toBe(true);
-    const sent = db.emails.send.mock.calls[0][0];
+    const sent = sendMock.mock.calls[0][0];
     expect(sent.to).toBe("cliente@test.com");
     expect(sent).toMatchObject({ replyTo: "hola@antojitos.co" });
     expect(sent.subject).toMatch(/^Tu reserva está confirmada · Antojitos Fast Food/);
@@ -100,12 +103,12 @@ describe("sendReservationEmail", () => {
   it("omite a los clientes sin correo para que los invite Google", async () => {
     useDb({ email: null, name: "Jhanier" });
     expect(await sendReservationEmail(reservation, "confirmed")).toBe(false);
-    expect(db.emails.send).not.toHaveBeenCalled();
+    expect(sendMock).not.toHaveBeenCalled();
   });
 
   it("informa un envío fallido sin lanzar excepción", async () => {
     useDb({ email: "cliente@test.com", name: "Jhanier" });
-    db.emails.send.mockResolvedValueOnce({ data: null as unknown as object, error: { message: "quota" } });
+    sendMock.mockResolvedValueOnce({ ok: false, provider: "brevo", error: "quota" } as never);
     expect(await sendReservationEmail(reservation, "rescheduled")).toBe(false);
   });
 });

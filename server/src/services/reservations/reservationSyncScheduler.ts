@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { createScheduledJob } from "../../lib/scheduledJob.js";
 import type { Reservation } from "../../types/domain.js";
@@ -20,7 +20,7 @@ export async function syncPanelReservations(now = new Date()): Promise<{ created
   let created = 0;
   let cancelled = 0;
 
-  const newOnes = await insforgeAdmin.database
+  const newOnes = await backend.database
     .from("reservations")
     .select("*")
     .eq("source", "dashboard")
@@ -46,7 +46,7 @@ export async function syncPanelReservations(now = new Date()): Promise<{ created
 
   // Cancelaciones hechas desde el panel de reservas que sí se habían
   // avisado (por el panel, el chat o la página pública).
-  const cancelledOnes = await insforgeAdmin.database
+  const cancelledOnes = await backend.database
     .from("reservations")
     .select("*")
     .eq("status", "cancelled")

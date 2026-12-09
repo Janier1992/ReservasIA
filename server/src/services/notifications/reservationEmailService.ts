@@ -1,5 +1,5 @@
 import { env } from "../../config/env.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { sendEmail } from "../../lib/mailer.js";
 import { logger } from "../../lib/logger.js";
 import { reportFailure } from "../../lib/alerts.js";
@@ -18,17 +18,17 @@ export async function sendReservationEmail(reservation: Reservation, kind: Reser
   if (!reservation.customer_id) return false;
   try {
     const [customer, profile, org, service] = await Promise.all([
-      insforgeAdmin.database.from("customers").select("email, name").eq("id", reservation.customer_id).maybeSingle(),
-      insforgeAdmin.database
+      backend.database.from("customers").select("email, name").eq("id", reservation.customer_id).maybeSingle(),
+      backend.database
         .from("business_profiles")
         // "*" y no la lista de columnas: address_details y maps_url llegan con la
         // migración 20261029090000 y, hasta aplicarla, pedirlas por nombre fallaría.
         .select("*")
         .eq("organization_id", reservation.organization_id)
         .maybeSingle(),
-      insforgeAdmin.database.from("organizations").select("name, timezone").eq("id", reservation.organization_id).maybeSingle(),
+      backend.database.from("organizations").select("name, timezone").eq("id", reservation.organization_id).maybeSingle(),
       reservation.service_id
-        ? insforgeAdmin.database.from("services").select("name").eq("id", reservation.service_id).maybeSingle()
+        ? backend.database.from("services").select("name").eq("id", reservation.service_id).maybeSingle()
         : Promise.resolve({ data: null })
     ]);
 

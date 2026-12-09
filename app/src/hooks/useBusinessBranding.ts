@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "./useOrganization";
 
 interface BusinessBranding {
@@ -19,7 +19,7 @@ export function useBusinessBranding(): BusinessBranding | null {
     queryKey: ["business-branding", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("business_profiles")
         .select("name, logo_url")
         .eq("organization_id", currentOrganizationId)

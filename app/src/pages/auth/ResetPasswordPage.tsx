@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -10,23 +10,22 @@ import { AuthLayout } from "./AuthLayout";
 const MIN_PASSWORD_LENGTH = 6;
 
 /**
- * Destino del enlace del correo de recuperación, cuando InsForge está
- * configurado para mandar un enlace en vez de un código. InsForge redirige
- * acá con ?token=... (y insforge_status=error si el enlace venció o ya se
- * usó); con ese token se guarda la contraseña nueva.
+ * Destino del enlace del correo de recuperación. Supabase redirige acá con la
+ * sesión de recuperación en la dirección (el cliente la toma solo); si el
+ * enlace venció o ya se usó, llega con un error y no hay sesión. Con la
+ * sesión abierta se guarda la contraseña nueva.
  */
 export function ResetPasswordPage() {
-  const { resetPassword } = useAuth();
+  const { user, loading, resetPassword } = useAuth();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const token = params.get("token");
-  const linkFailed = params.get("insforge_status") === "error";
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!token || linkFailed) {
+  if (loading) return null;
+
+  if (!user) {
     return (
       <AuthLayout title="El enlace no funciona" subtitle="Puede haber vencido o ya haberse usado">
         <div className="space-y-4 text-center">
@@ -52,7 +51,7 @@ export function ResetPasswordPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await resetPassword(newPassword, token);
+      await resetPassword(newPassword);
       toast.success("Contraseña actualizada. Iniciá sesión con tu nueva contraseña.");
       navigate("/login", { replace: true });
     } catch (err) {

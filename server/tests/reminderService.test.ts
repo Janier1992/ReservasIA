@@ -1,13 +1,13 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
-let insforgeMockInstance = createInsforgeMock({});
+let backendMockInstance = createBackendMock({});
 const sendTelegramMessageMock = vi.fn(async () => {});
 const sendWhatsAppReminderTemplateMock = vi.fn(async () => "sent" as const);
 
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 vi.mock("../src/services/telegram/telegramService.js", () => ({
@@ -54,7 +54,7 @@ describe("sendDueReservationReminders", () => {
   });
 
   it("no hace nada cuando no hay reservas por recordar", async () => {
-    insforgeMockInstance = createInsforgeMock({}, { get_due_reservation_reminders: { data: [], error: null } });
+    backendMockInstance = createBackendMock({}, { get_due_reservation_reminders: { data: [], error: null } });
     const result = await sendDueReservationReminders();
     expect(result).toEqual({ total: 0, sent: 0 });
     expect(sendTelegramMessageMock).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ describe("sendDueReservationReminders", () => {
   });
 
   it("envía por Telegram cuando el teléfono del cliente tiene el prefijo telegram:, y lo marca como enviado", async () => {
-    insforgeMockInstance = createInsforgeMock(
+    backendMockInstance = createBackendMock(
       {
         integrations: { data: { credentials: { bot_token: "bot-token-1" } }, error: null },
         reservations: { data: null, error: null }
@@ -78,7 +78,7 @@ describe("sendDueReservationReminders", () => {
   });
 
   it("usa el chat que el cliente vinculó desde la página de reservas en vez del teléfono del formulario", async () => {
-    insforgeMockInstance = createInsforgeMock(
+    backendMockInstance = createBackendMock(
       {
         integrations: { data: { credentials: { bot_token: "bot-token-1" } }, error: null },
         reservations: [{ data: [{ id: "res-1", notify_identity: "telegram:999" }], error: null }, { data: null, error: null }]
@@ -98,7 +98,7 @@ describe("sendDueReservationReminders", () => {
   });
 
   it("envía con la plantilla de recordatorio de WhatsApp (nunca texto libre) cuando el teléfono del cliente es un número común", async () => {
-    insforgeMockInstance = createInsforgeMock(
+    backendMockInstance = createBackendMock(
       { reservations: { data: null, error: null } },
       { get_due_reservation_reminders: { data: [makeRow({ customer_phone: "+573001112233" })], error: null } }
     );
@@ -116,7 +116,7 @@ describe("sendDueReservationReminders", () => {
 
   it("omite un recordatorio de WhatsApp sin marcarlo como enviado cuando el negocio todavía no tiene plantilla aprobada", async () => {
     sendWhatsAppReminderTemplateMock.mockResolvedValueOnce("no_template_configured");
-    insforgeMockInstance = createInsforgeMock(
+    backendMockInstance = createBackendMock(
       { reservations: { data: null, error: null } },
       { get_due_reservation_reminders: { data: [makeRow({ customer_phone: "+573001112233" })], error: null } }
     );
@@ -128,7 +128,7 @@ describe("sendDueReservationReminders", () => {
 
   it("si el negocio atiende solo por Telegram y el cliente dejó su número, no intenta WhatsApp ni lo marca como enviado", async () => {
     sendWhatsAppReminderTemplateMock.mockResolvedValueOnce("no_whatsapp_channel");
-    insforgeMockInstance = createInsforgeMock(
+    backendMockInstance = createBackendMock(
       { reservations: { data: null, error: null } },
       { get_due_reservation_reminders: { data: [makeRow({ customer_phone: "+573001112233" })], error: null } }
     );
@@ -149,7 +149,7 @@ describe("sendDueReservationReminders", () => {
 
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "m-1", status: "accepted" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    insforgeMockInstance = createInsforgeMock(
+    backendMockInstance = createBackendMock(
       {
         integrations: {
           data: {
@@ -173,7 +173,7 @@ describe("sendDueReservationReminders", () => {
   });
 
   it("omite un recordatorio de Telegram sin marcarlo como enviado cuando no hay bot conectado", async () => {
-    insforgeMockInstance = createInsforgeMock(
+    backendMockInstance = createBackendMock(
       { integrations: { data: null, error: null } },
       { get_due_reservation_reminders: { data: [makeRow()], error: null } }
     );
@@ -186,7 +186,7 @@ describe("sendDueReservationReminders", () => {
 
   it("sigue con el resto del lote cuando falla el envío de una reserva", async () => {
     sendTelegramMessageMock.mockRejectedValueOnce(new Error("Telegram down"));
-    insforgeMockInstance = createInsforgeMock(
+    backendMockInstance = createBackendMock(
       {
         integrations: { data: { credentials: { bot_token: "bot-token-1" } }, error: null },
         reservations: { data: null, error: null }

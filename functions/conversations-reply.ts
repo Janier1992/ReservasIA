@@ -3,13 +3,13 @@
 // prompt maestro). Inserta el mensaje y, si la conversación es de
 // WhatsApp, lo envía por la API de YCloud usando las credenciales
 // guardadas (columna integrations.credentials, sólo accesible vía admin).
-import { createAdminClient, createClient } from "npm:@insforge/sdk";
+import { createAdminClient, createUserClient } from "./_shared/backend.ts";
 import { decryptCredentials } from "./_shared/credentialsCrypto.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 function jsonResponse(body: unknown, status: number) {
@@ -21,12 +21,10 @@ const MAX_MESSAGE_LENGTH = 4000;
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
@@ -75,7 +73,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   const customerPhone = (conversation as { customers?: { phone?: string } | null }).customers?.phone;
   if (conversation.channel === "whatsapp" && customerPhone) {
-    const admin = createAdminClient({ baseUrl, apiKey: Deno.env.get("API_KEY")! });
+    const admin = createAdminClient();
     const { data: ycloud } = await admin.database
       .from("integrations")
       .select("credentials, metadata, status")

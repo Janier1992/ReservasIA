@@ -11,9 +11,9 @@
 // y nunca puede crear, cancelar ni reprogramar una reserva real.
 //
 // Importa código del server con rutas relativas: al publicarla,
-// scripts/function-bundle.mjs la empaqueta en un solo archivo (InsForge
-// recibe un archivo por función).
-import { createClient } from "npm:@insforge/sdk";
+// scripts/function-bundle.mjs la empaqueta en un solo archivo (se publica
+// un archivo por función).
+import { createUserClient } from "./_shared/backend.ts";
 import OpenAI from "npm:openai";
 import { buildSystemPrompt, fetchAgentPromptData } from "../server/src/services/agent/systemPrompt.ts";
 import { AGENT_TEMPERATURE } from "../server/src/services/agent/coreRules.ts";
@@ -29,7 +29,7 @@ import {
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 /** Lo único que se agrega a las instrucciones reales: avisarle al modelo que en la vista previa no tiene herramientas. */
@@ -48,13 +48,11 @@ function jsonResponse(body: unknown, status: number) {
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const authHeader = req.headers.get("Authorization");
   const userToken = authHeader?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED", message: "Falta autenticación." } }, 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) {
     return jsonResponse({ error: { code: "UNAUTHENTICATED", message: "Sesión inválida." } }, 401);

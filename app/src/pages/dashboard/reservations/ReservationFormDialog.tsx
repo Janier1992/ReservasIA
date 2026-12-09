@@ -4,7 +4,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { bookingErrorMessage, MAX_WEEKLY_REPEATS, weeklyDates } from "@/lib/schedule";
 import { fromZonedTime } from "date-fns-tz";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,7 +68,7 @@ export function ReservationFormDialog({
       // reserva quedaba sin customer_id y, por ejemplo, nunca podíamos
       // invitarlo a su Google Calendar porque no había forma de encontrar su
       // email desde la reserva.
-      const { data: existingCustomer } = await insforge.database
+      const { data: existingCustomer } = await supabase
         .from("customers")
         .select("id, name, email, health_data_consent_at")
         .eq("organization_id", organizationId)
@@ -91,10 +91,10 @@ export function ReservationFormDialog({
         if (!existingCustomer.name && values.customerName) patch.name = values.customerName;
         if (!existingCustomer.email && values.customerEmail) patch.email = values.customerEmail;
         if (Object.keys(patch).length > 0) {
-          await insforge.database.from("customers").update(patch).eq("id", customerId);
+          await supabase.from("customers").update(patch).eq("id", customerId);
         }
       } else {
-        const { data: created, error: createCustomerError } = await insforge.database
+        const { data: created, error: createCustomerError } = await supabase
           .from("customers")
           .insert([
             {
@@ -111,7 +111,7 @@ export function ReservationFormDialog({
       }
 
       if (needsHealthConsent && values.healthConsent && !alreadyConsented) {
-        await insforge.database
+        await supabase
           .from("customers")
           .update({ health_data_consent_at: new Date().toISOString(), health_data_consent_source: "panel" })
           .eq("id", customerId);
@@ -131,7 +131,7 @@ export function ReservationFormDialog({
       for (const date of dates) {
         const startAt = fromZonedTime(`${date}T${values.time}:00`, timezone);
         const endAt = new Date(startAt.getTime() + durationMinutes * 60_000);
-        const { error } = await insforge.database.rpc("book_reservation", {
+        const { error } = await supabase.rpc("book_reservation", {
           p_organization_id: organizationId,
           p_customer_id: customerId,
           p_service_id: values.serviceId || null,

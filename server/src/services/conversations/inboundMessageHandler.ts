@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { AppError, ErrorCodes } from "../../utils/AppError.js";
 import { findOrCreateCustomerByPhone } from "../customers/customersService.js";
@@ -30,7 +30,7 @@ export async function findOrCreateActiveConversation(
   // (ej. al usar "Eliminar cliente" en el dashboard), la fila existente ya
   // no aparece en la búsqueda, pero el INSERT igual choca contra ella y
   // revienta con un error de clave duplicada.
-  const { data: existing } = await insforgeAdmin.database
+  const { data: existing } = await backend.database
     .from("conversations")
     .select("*")
     .eq("organization_id", organizationId)
@@ -40,7 +40,7 @@ export async function findOrCreateActiveConversation(
 
   if (existing) {
     if (existing.customer_id !== customerId || existing.status !== "active") {
-      const { data: updated, error } = await insforgeAdmin.database
+      const { data: updated, error } = await backend.database
         .from("conversations")
         .update({ customer_id: customerId, status: "active" })
         .eq("id", existing.id)
@@ -52,7 +52,7 @@ export async function findOrCreateActiveConversation(
     return existing;
   }
 
-  const { data: created, error } = await insforgeAdmin.database
+  const { data: created, error } = await backend.database
     .from("conversations")
     .insert([
       {
@@ -108,7 +108,7 @@ export type InboundMessageResult =
  */
 async function claimInboundMessage(input: InboundMessageInput): Promise<boolean> {
   if (!input.externalMessageId) return true;
-  const { error } = await insforgeAdmin.database.from("inbound_message_claims").insert([
+  const { error } = await backend.database.from("inbound_message_claims").insert([
     {
       organization_id: input.organizationId,
       channel: input.channel,
@@ -144,7 +144,7 @@ export async function handleInboundMessage(input: InboundMessageInput): Promise<
 
 async function releaseInboundMessageClaim(input: InboundMessageInput): Promise<void> {
   if (!input.externalMessageId) return;
-  const { error } = await insforgeAdmin.database
+  const { error } = await backend.database
     .from("inbound_message_claims")
     .delete()
     .eq("organization_id", input.organizationId)
@@ -167,7 +167,7 @@ async function persistInboundMessage(input: InboundMessageInput): Promise<Inboun
   // El SDK devuelve { error } en vez de lanzar: sin este chequeo, un fallo al
   // guardar el mensaje no llegaría al catch de handleInboundMessage y el
   // claim nunca se liberaría — justo el caso que esa liberación cubre.
-  const { error: messageError } = await insforgeAdmin.database.from("messages").insert([
+  const { error: messageError } = await backend.database.from("messages").insert([
     {
       organization_id: input.organizationId,
       conversation_id: conversation.id,
@@ -190,6 +190,6 @@ export const INBOUND_CLAIM_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
 export async function purgeOldInboundMessageClaims(now: Date = new Date()): Promise<void> {
   const cutoff = new Date(now.getTime() - INBOUND_CLAIM_RETENTION_MS).toISOString();
-  const { error } = await insforgeAdmin.database.from("inbound_message_claims").delete().lt("claimed_at", cutoff);
+  const { error } = await backend.database.from("inbound_message_claims").delete().lt("claimed_at", cutoff);
   if (error) throw error;
 }

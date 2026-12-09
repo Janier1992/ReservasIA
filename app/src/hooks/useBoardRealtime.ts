@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 
 /** Canal del tablero de un negocio (ver migración 20261015090000_board-realtime.sql). */
 export function boardChannel(organizationId: string): string {
@@ -21,57 +21,37 @@ export function useBoardRealtime(organizationId: string | null | undefined, onCh
   onChangeRef.current = onChange;
 
   useEffect(() => {
-    const realtime = insforge.realtime;
-    if (!organizationId || !realtime) return;
-    const channel = boardChannel(organizationId);
+    if (!organizationId) return;
     let cancelled = false;
-    let connectedBefore = false;
+    let subscribedBefore = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const fire = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => onChangeRef.current(), COALESCE_MS);
     };
-    const onEvent = (message: { meta?: { channel?: string } } | undefined) => {
-      if (!message?.meta?.channel || message.meta.channel === channel) fire();
-    };
-    const onConnect = () => {
-      if (cancelled) return;
-      // La primera conexión la maneja connect() de abajo; en una reconexión
-      // refrescamos por lo que pasó mientras tanto.
-      if (!connectedBefore) {
-        connectedBefore = true;
-        return;
-      }
-      void realtime.subscribe(channel).then((response) => {
-        if (!cancelled) setLive(response.ok);
-      });
-      fire();
-    };
-    const onDisconnect = () => setLive(false);
 
-    realtime.on(EVENT, onEvent);
-    realtime.on("connect", onConnect);
-    realtime.on("disconnect", onDisconnect);
-
-    realtime
-      .connect()
-      .then(() => realtime.subscribe(channel))
-      .then((response) => {
-        if (!cancelled) setLive(response.ok);
-      })
-      .catch(() => {
-        if (!cancelled) setLive(false);
+    // Canal público de Broadcast: la base avisa con realtime.send(..., private => false)
+    // y el aviso solo dice qué tabla cambió; los datos se leen con RLS al refrescar.
+    const channel = supabase
+      .channel(boardChannel(organizationId))
+      .on("broadcast", { event: EVENT }, fire)
+      .subscribe((status) => {
+        if (cancelled) return;
+        if (status === "SUBSCRIBED") {
+          setLive(true);
+          // En una reconexión refrescamos por lo que pasó mientras tanto.
+          if (subscribedBefore) fire();
+          subscribedBefore = true;
+        } else {
+          setLive(false);
+        }
       });
 
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
-      realtime.off(EVENT, onEvent);
-      realtime.off("connect", onConnect);
-      realtime.off("disconnect", onDisconnect);
-      realtime.unsubscribe(channel);
-      if (realtime.getSubscribedChannels().length === 0) realtime.disconnect();
+      void supabase.removeChannel(channel);
       setLive(false);
     };
   }, [organizationId]);

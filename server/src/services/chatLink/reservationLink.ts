@@ -1,6 +1,6 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { es } from "date-fns/locale";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { AppError, ErrorCodes } from "../../utils/AppError.js";
 import { generateOrderCode, loadConnectedChannels, notifyLinksFor, type NotifyChannel } from "./notifyLinks.js";
@@ -21,7 +21,7 @@ export async function createReservationChatLink(
   if (!channels.botUsername && !channels.whatsappDigits) return { telegramUrl: null, whatsappUrl: null };
 
   const code = generateOrderCode();
-  const { error } = await insforgeAdmin.database.from("reservations").update({ notify_code: code }).eq("id", reservationId);
+  const { error } = await backend.database.from("reservations").update({ notify_code: code }).eq("id", reservationId);
   if (error) {
     // La reserva ya quedó hecha: sin código solo se pierde el aviso por chat.
     logger.warn({ organizationId, reservationId, err: error }, "reservation_chat_link_failed");
@@ -60,7 +60,7 @@ export function buildReservationLinkedText(
  * reserva, para que quien llama responda como pedido.
  */
 export async function linkReservationByCode(msg: ReservationCodeMessage, now = new Date()): Promise<string | null> {
-  const { data } = await insforgeAdmin.database
+  const { data } = await backend.database
     .from("reservations")
     .select("id, customer_name, status, start_at, services(name), customers(name)")
     .eq("organization_id", msg.organizationId)
@@ -80,14 +80,14 @@ export async function linkReservationByCode(msg: ReservationCodeMessage, now = n
   if (!["pending", "confirmed"].includes(row.status) || new Date(row.start_at).getTime() < now.getTime()) {
     reply = "Esa reserva ya no está activa (pasó, se canceló o ya se atendió). Si querés agendar de nuevo, escribinos por acá.";
   } else {
-    const { error } = await insforgeAdmin.database
+    const { error } = await backend.database
       .from("reservations")
       .update({ notify_channel: msg.channel, notify_identity: msg.identity })
       .eq("id", row.id);
     if (error) throw new AppError(ErrorCodes.INTERNAL_ERROR, "No se pudo vincular la reserva.", 500);
     const [{ data: org }, { data: profile }] = await Promise.all([
-      insforgeAdmin.database.from("organizations").select("timezone").eq("id", msg.organizationId).maybeSingle(),
-      insforgeAdmin.database.from("business_profiles").select("name").eq("organization_id", msg.organizationId).maybeSingle()
+      backend.database.from("organizations").select("timezone").eq("id", msg.organizationId).maybeSingle(),
+      backend.database.from("business_profiles").select("name").eq("organization_id", msg.organizationId).maybeSingle()
     ]);
     reply = buildReservationLinkedText(
       row.customer_name || row.customers?.name || null,
@@ -98,7 +98,7 @@ export async function linkReservationByCode(msg: ReservationCodeMessage, now = n
     );
   }
 
-  await insforgeAdmin.database
+  await backend.database
     .from("messages")
     .insert([{ organization_id: msg.organizationId, conversation_id: msg.conversationId, role: "assistant", content: reply }]);
   return reply;

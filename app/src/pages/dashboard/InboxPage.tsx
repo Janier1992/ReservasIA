@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Send, ArrowLeft, Info } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { functionsClient } from "@/lib/functionsClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,7 @@ export function InboxPage() {
     enabled: !!currentOrganizationId,
     refetchInterval: 10_000,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("conversations")
         .select("*, customers(*)")
         .eq("organization_id", currentOrganizationId)
@@ -60,7 +60,7 @@ export function InboxPage() {
     enabled: !!activeConversation,
     refetchInterval: 5_000,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("messages")
         .select("*")
         .eq("conversation_id", activeConversation!.id)
@@ -74,7 +74,7 @@ export function InboxPage() {
     queryKey: ["customer-reservations", activeConversation?.customer_id],
     enabled: !!activeConversation?.customer_id,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("reservations")
         .select("*, services(*), resources(*)")
         .eq("customer_id", activeConversation!.customer_id!)

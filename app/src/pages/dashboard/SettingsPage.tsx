@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Copy, ExternalLink, Plus, Trash2 } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -41,7 +41,7 @@ export function SettingsPage() {
     queryKey: ["business-profile", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database.from("business_profiles").select("*").eq("organization_id", currentOrganizationId).single();
+      const { data, error } = await supabase.from("business_profiles").select("*").eq("organization_id", currentOrganizationId).single();
       if (error) throw error;
       return data as BusinessProfile;
     }
@@ -51,7 +51,7 @@ export function SettingsPage() {
     queryKey: ["business-hours", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("business_hour_periods")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -99,7 +99,7 @@ export function SettingsPage() {
         return;
       }
     }
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("business_profiles")
       .update({
         name: profile.name,
@@ -154,19 +154,21 @@ export function SettingsPage() {
     setUploadingLogo(true);
     // Key fijo por organización (sin extensión): cada subida reemplaza la
     // anterior en vez de ir acumulando archivos huérfanos en el bucket.
-    const { data: uploadData, error: uploadError } = await insforge.storage
-      .from("business-logos")
-      .upload(`${currentOrganizationId}/logo`, file);
+    const logos = supabase.storage.from("business-logos");
+    const logoKey = `${currentOrganizationId}/logo`;
+    const { error: uploadError } = await logos.upload(logoKey, file, { upsert: true, contentType: file.type });
 
-    if (uploadError || !uploadData) {
-      toast.error(uploadError?.message ?? "No se pudo subir el logo.");
+    if (uploadError) {
+      toast.error(uploadError.message ?? "No se pudo subir el logo.");
       setUploadingLogo(false);
       return;
     }
+    // La URL pública es siempre la misma: el ?v= hace que el navegador muestre el logo nuevo.
+    const logoUrl = `${logos.getPublicUrl(logoKey).data.publicUrl}?v=${Date.now()}`;
 
-    const { error: updateError } = await insforge.database
+    const { error: updateError } = await supabase
       .from("business_profiles")
-      .update({ logo_url: uploadData.url })
+      .update({ logo_url: logoUrl })
       .eq("organization_id", currentOrganizationId);
 
     setUploadingLogo(false);
@@ -175,7 +177,7 @@ export function SettingsPage() {
       return;
     }
 
-    setProfile((prev) => (prev ? { ...prev, logo_url: uploadData.url } : prev));
+    setProfile((prev) => (prev ? { ...prev, logo_url: logoUrl } : prev));
     queryClient.invalidateQueries({ queryKey: ["business-profile", currentOrganizationId] });
     queryClient.invalidateQueries({ queryKey: ["business-branding", currentOrganizationId] });
     toast.success("Logo actualizado.");
@@ -249,16 +251,16 @@ export function SettingsPage() {
     const toUpdate = hours.filter((h) => !isNewPeriod(h.id) && originalById.has(h.id));
 
     for (const h of toDelete) {
-      await insforge.database.from("business_hour_periods").delete().eq("id", h.id);
+      await supabase.from("business_hour_periods").delete().eq("id", h.id);
     }
     for (const h of toUpdate) {
-      await insforge.database
+      await supabase
         .from("business_hour_periods")
         .update({ is_closed: h.is_closed, opening_time: h.is_closed ? null : h.opening_time, closing_time: h.is_closed ? null : h.closing_time })
         .eq("id", h.id);
     }
     if (toInsert.length > 0) {
-      const { error } = await insforge.database.from("business_hour_periods").insert(
+      const { error } = await supabase.from("business_hour_periods").insert(
         toInsert.map((h) => ({
           organization_id: currentOrganizationId,
           day_of_week: h.day_of_week,

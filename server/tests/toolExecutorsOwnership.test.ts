@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 const cancelReservationMock = vi.fn();
 const rescheduleReservationMock = vi.fn();
@@ -21,10 +21,10 @@ vi.mock("../src/services/customers/customersService.js", () => ({
   getLinkedActiveReservations: (...args: unknown[]) => getLinkedActiveReservationsMock(...args)
 }));
 
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -53,7 +53,7 @@ const reservation = (id: string, customerId: string, extra: Record<string, unkno
 describe("el agente solo ve y cambia reservas del cliente de la conversación", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    insforgeMockInstance = createInsforgeMock({});
+    backendMockInstance = createBackendMock({});
     getCustomerActiveReservationsMock.mockResolvedValue([reservation("res-mine", "cust-me")]);
     getLinkedActiveReservationsMock.mockResolvedValue([
       reservation("res-web", "cust-web", { notify_identity: "telegram:111", start_at: "2026-11-01T15:00:00.000Z" })

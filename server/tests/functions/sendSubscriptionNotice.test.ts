@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakeDb } from "./stubs/fakeInsforge.js";
+import { resetFakeDb } from "./stubs/fakeSupabase.js";
 
 /**
  * send-subscription-notice: solo soporte; primero muestra a quién le llega
@@ -8,8 +8,9 @@ import { resetFakeDb } from "./stubs/fakeInsforge.js";
  */
 
 const ENV: Record<string, string> = {
-  INSFORGE_BASE_URL: "https://insforge.test",
-  API_KEY: "admin-key",
+  SUPABASE_URL: "https://supabase.test",
+  SUPABASE_ANON_KEY: "anon-key",
+  SUPABASE_SERVICE_ROLE_KEY: "admin-key",
   APP_URL: "https://reservas.test",
   BREVO_API_KEY: "brevo-key",
   MAIL_FROM_EMAIL: "hola@reservas.test"
@@ -57,7 +58,7 @@ afterEach(() => {
 async function notice(body: Record<string, unknown>, token = "token-support"): Promise<Response> {
   const mod = (await import("../../../functions/send-subscription-notice.ts")) as { default: (req: Request) => Promise<Response> };
   return mod.default(
-    new Request("https://insforge.test/functions/send-subscription-notice", {
+    new Request("https://supabase.test/functions/v1/send-subscription-notice", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(body)

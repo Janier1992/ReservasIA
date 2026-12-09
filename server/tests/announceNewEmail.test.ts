@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 /**
  * Cuando el cliente da su correo después de reservar: primero el correo del
- * negocio; si no sale (por ejemplo, InsForge sin envío habilitado), Google
+ * negocio; si no sale (por ejemplo, Brevo sin configurar), Google
  * Calendar lo invita al evento como respaldo.
  */
 const sendReservationEmailMock = vi.fn();
@@ -18,7 +18,7 @@ vi.mock("../src/services/google/googleService.js", () => ({
 }));
 vi.mock("../src/services/notifications/pushService.js", () => ({ notifyNewReservation: vi.fn() }));
 vi.mock("../src/lib/alerts.js", () => ({ reportFailure: vi.fn() }));
-vi.mock("../src/lib/insforge.js", () => ({ insforgeAdmin: {} }));
+vi.mock("../src/lib/backend.js", () => ({ backend: {} }));
 
 const { announceReservationToNewEmail } = await import("../src/services/reservations/reservationsService.js");
 

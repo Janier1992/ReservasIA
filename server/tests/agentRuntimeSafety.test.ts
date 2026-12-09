@@ -97,8 +97,8 @@ function makeQuery(table: string) {
   return obj;
 }
 
-vi.mock("../src/lib/insforge.js", () => ({
-  insforgeAdmin: { database: { from: vi.fn((table: string) => makeQuery(table)) } }
+vi.mock("../src/lib/backend.js", () => ({
+  backend: { database: { from: vi.fn((table: string) => makeQuery(table)) } }
 }));
 
 const createMock = vi.fn(async () => {

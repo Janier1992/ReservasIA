@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "./useAuth";
 
 export interface PendingInvite {
@@ -19,7 +19,7 @@ export function usePendingInvitesForMe() {
     queryKey: ["pending-invites-for-me", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("organization_invites")
         .select("*, organizations(name)")
         .eq("status", "pending");

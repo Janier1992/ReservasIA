@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { AppError, ErrorCodes } from "../../utils/AppError.js";
 import { normalizePhone, publicPageMode, resolveOrganization } from "../publicBooking/publicBookingService.js";
@@ -164,7 +164,7 @@ async function loadOrderItems(organizationId: string, timezone: string, requeste
   if (items.length === 0 || items.length > MAX_ORDER_LINES || items.some((i) => i.quantity < 1 || i.quantity > MAX_ITEM_QUANTITY)) {
     throw new AppError(ErrorCodes.VALIDATION_ERROR, "Revisá las cantidades de tu pedido.", 400);
   }
-  const { data } = await insforgeAdmin.database
+  const { data } = await backend.database
     .from("services")
     .select("id, name, description, price, currency, available_days, sold_out_on")
     .eq("organization_id", organizationId)
@@ -222,7 +222,7 @@ export function menuNameKey(name: string): string {
 async function addCustomItemsToMenu(organizationId: string, items: OrderItem[]): Promise<OrderItem[]> {
   const toMenu = items.filter((i) => i.unit_price !== null);
   if (toMenu.length === 0) return items;
-  const { data: existing } = await insforgeAdmin.database
+  const { data: existing } = await backend.database
     .from("services")
     .select("id, name, description, price, currency")
     .eq("organization_id", organizationId);
@@ -252,7 +252,7 @@ async function addCustomItemsToMenu(organizationId: string, items: OrderItem[]):
       });
       continue;
     }
-    const { data: created, error } = await insforgeAdmin.database
+    const { data: created, error } = await backend.database
       .from("services")
       .insert([
         {
@@ -282,7 +282,7 @@ async function addCustomItemsToMenu(organizationId: string, items: OrderItem[]):
 /** Moneda del negocio, solo si algún pedido escrito a mano trae precio. */
 async function businessCurrency(organizationId: string, custom: PublicCustomItemInput[] | undefined): Promise<string | null> {
   if (!custom?.some((c) => typeof c.unitPrice === "number")) return null;
-  const { data } = await insforgeAdmin.database.from("business_profiles").select("currency").eq("organization_id", organizationId).maybeSingle();
+  const { data } = await backend.database.from("business_profiles").select("currency").eq("organization_id", organizationId).maybeSingle();
   return (data as { currency?: string } | null)?.currency ?? "COP";
 }
 
@@ -307,7 +307,7 @@ export async function createPublicOrder(slug: string, input: PublicOrderInput, n
   const code = generateOrderCode();
   const phone = input.phone ? normalizePhone(input.phone) : "";
 
-  const { data: created, error } = await insforgeAdmin.database
+  const { data: created, error } = await backend.database
     .from("walk_ins")
     .insert([
       {
@@ -331,7 +331,7 @@ export async function createPublicOrder(slug: string, input: PublicOrderInput, n
   }
   const row = created as unknown as { id: string; arrived_at: string; ticket_number?: number | null };
 
-  const { data: ahead } = await insforgeAdmin.database
+  const { data: ahead } = await backend.database
     .from("walk_ins")
     .select("id")
     .eq("organization_id", org.id)
@@ -365,7 +365,7 @@ const firstName = (name: string | null | undefined) => (name ?? "").trim().split
  * (queda también en el Inbox). No pasa por el agente: es determinista.
  */
 export async function handleOrderCodeMessage(msg: OrderCodeMessage): Promise<string> {
-  const { data: order } = await insforgeAdmin.database
+  const { data: order } = await backend.database
     .from("walk_ins")
     .select("id, customer_id, customer_name, status, ticket_number, order_items, services(name)")
     .eq("organization_id", msg.organizationId)
@@ -391,7 +391,7 @@ export async function handleOrderCodeMessage(msg: OrderCodeMessage): Promise<str
   if (!row || !["waiting", "in_service"].includes(row.status)) {
     reply = "No encontramos un pedido activo con ese código. Si ya lo reclamaste, ¡buen provecho! Si no, preguntá en el mostrador.";
   } else {
-    const { error } = await insforgeAdmin.database
+    const { error } = await backend.database
       .from("walk_ins")
       .update({ notify_channel: msg.channel, notify_identity: msg.identity, customer_id: row.customer_id ?? msg.customerId })
       .eq("id", row.id);
@@ -403,7 +403,7 @@ export async function handleOrderCodeMessage(msg: OrderCodeMessage): Promise<str
     reply = `¡Hola${who ? ` ${who}` : ""}! Recibimos tu pedido${ticket ? ` ${ticket}` : ""}${what}. Te escribimos por acá apenas esté listo para reclamar.`;
   }
 
-  await insforgeAdmin.database
+  await backend.database
     .from("messages")
     .insert([{ organization_id: msg.organizationId, conversation_id: msg.conversationId, role: "assistant", content: reply }]);
   return reply;

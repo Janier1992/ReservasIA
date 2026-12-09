@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 /**
  * Las herramientas del agente le dan las horas al modelo en la zona del
@@ -25,7 +25,7 @@ vi.mock("../src/services/customers/customersService.js", () => ({
   getCustomerActiveReservations: (...args: unknown[]) => getCustomerActiveReservationsMock(...args),
   getLinkedActiveReservations: vi.fn(async () => [])
 }));
-vi.mock("../src/lib/insforge.js", () => ({ insforgeAdmin: createInsforgeMock({}) }));
+vi.mock("../src/lib/backend.js", () => ({ backend: createBackendMock({}) }));
 
 const { executeTool } = await import("../src/services/agent/toolExecutors.js");
 

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { vi } from "vitest";
-import { createInsforgeMock, type TableResponse } from "./helpers/insforgeMock.js";
+import { createBackendMock, type TableResponse } from "./helpers/backendMock.js";
 
-let db: ReturnType<typeof createInsforgeMock>;
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
+let db: ReturnType<typeof createBackendMock>;
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
     return db;
   }
 }));
@@ -15,7 +15,7 @@ const { handleOrderCodeMessage } = await import("../src/services/publicOrders/pu
 
 const ok = (data: unknown) => ({ data, error: null });
 function useDb(tables: Record<string, TableResponse>) {
-  db = createInsforgeMock(tables);
+  db = createBackendMock(tables);
 }
 /** Lo que el servicio mandó a update() en una tabla (primer update). */
 function updatedIn(table: string): Record<string, unknown> | undefined {

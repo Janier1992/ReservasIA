@@ -7,8 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 process.env.ALERT_EMAIL = "dueno@test.local, soporte@test.local";
-const sendMock = vi.fn(async (_options: { to: string[]; subject: string; html: string }) => ({ data: {}, error: null }));
-vi.mock("../src/lib/insforge.js", () => ({ insforgeAdmin: { emails: { send: (options: never) => sendMock(options) } } }));
+const sendMock = vi.fn(async (_options: { to: string[]; subject: string; html: string }) => ({ ok: true, provider: "brevo" }));
+vi.mock("../src/lib/mailer.js", () => ({ sendEmail: (options: never) => sendMock(options) }));
 
 const { ALERT_COOLDOWN_MS, ALERT_THRESHOLD, ALERT_WINDOW_MS, reportCriticalFailure, reportFailure, resetAlerts } = await import(
   "../src/lib/alerts.js"

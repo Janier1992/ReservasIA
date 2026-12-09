@@ -1,6 +1,6 @@
 import type OpenAI from "openai";
 import { openai, OPENAI_MODEL, IS_OPENROUTER } from "../../lib/openai.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logAgentEvent, logger } from "../../lib/logger.js";
 import { reportFailure } from "../../lib/alerts.js";
 import { AGENT_TIMEOUT_MS, MAX_CONVERSATION_HISTORY_MESSAGES, MAX_MESSAGE_LENGTH } from "../../config/env.js";
@@ -63,7 +63,7 @@ async function persistMessage(input: {
   content: string;
   metadata?: Record<string, unknown>;
 }) {
-  await insforgeAdmin.database.from("messages").insert([
+  await backend.database.from("messages").insert([
     {
       organization_id: input.organizationId,
       conversation_id: input.conversationId,
@@ -80,7 +80,7 @@ async function persistMessage(input: {
  * —lo hace el código, no una instrucción que el modelo podría olvidar—.
  */
 async function withHealthPrivacyNotice(conversationId: string, businessType: string, reply: string): Promise<string> {
-  const { data: conversation } = await insforgeAdmin.database
+  const { data: conversation } = await backend.database
     .from("conversations")
     .select("privacy_notice_sent_at")
     .eq("id", conversationId)
@@ -88,7 +88,7 @@ async function withHealthPrivacyNotice(conversationId: string, businessType: str
 
   if (conversation?.privacy_notice_sent_at) return reply;
 
-  await insforgeAdmin.database
+  await backend.database
     .from("conversations")
     .update({ privacy_notice_sent_at: new Date().toISOString() })
     .eq("id", conversationId);
@@ -105,14 +105,14 @@ async function withHealthPrivacyNotice(conversationId: string, businessType: str
  */
 async function resolveHealthDataConsent(conversationId: string, customerId: string | null, history: Message[]): Promise<boolean> {
   if (!customerId) return false;
-  const { data: customer } = await insforgeAdmin.database
+  const { data: customer } = await backend.database
     .from("customers")
     .select("health_data_consent_at")
     .eq("id", customerId)
     .maybeSingle();
   if (customer?.health_data_consent_at) return true;
 
-  const { data: conversation } = await insforgeAdmin.database
+  const { data: conversation } = await backend.database
     .from("conversations")
     .select("privacy_notice_sent_at")
     .eq("id", conversationId)
@@ -124,7 +124,7 @@ async function resolveHealthDataConsent(conversationId: string, customerId: stri
   if (!lastUserMessage || new Date(lastUserMessage.created_at).getTime() <= new Date(askedAt).getTime()) return false;
   if (parseConsentAnswer(lastUserMessage.content) !== "yes") return false;
 
-  const { error } = await insforgeAdmin.database
+  const { error } = await backend.database
     .from("customers")
     .update({ health_data_consent_at: new Date().toISOString(), health_data_consent_source: "chat" })
     .eq("id", customerId);
@@ -235,7 +235,7 @@ async function runAgentTurnInternal(params: RunAgentTurnParams): Promise<RunAgen
     return { reply: null, roundsUsed: 0 };
   }
 
-  const { data: historyRows, error: historyError } = await insforgeAdmin.database
+  const { data: historyRows, error: historyError } = await backend.database
     .from("messages")
     .select("*")
     .eq("conversation_id", conversationId)

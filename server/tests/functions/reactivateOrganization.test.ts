@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb, resetFakeDb } from "./stubs/fakeInsforge.js";
+import { fakeDb, resetFakeDb } from "./stubs/fakeSupabase.js";
 
 /**
  * reactivate-organization: soporte reactiva con un plazo de gracia; el
@@ -8,8 +8,9 @@ import { fakeDb, resetFakeDb } from "./stubs/fakeInsforge.js";
  */
 
 const ENV: Record<string, string> = {
-  INSFORGE_BASE_URL: "https://insforge.test",
-  API_KEY: "admin-key",
+  SUPABASE_URL: "https://supabase.test",
+  SUPABASE_ANON_KEY: "anon-key",
+  SUPABASE_SERVICE_ROLE_KEY: "admin-key",
   APP_URL: "https://reservas.test",
   BREVO_API_KEY: "brevo-key",
   MAIL_FROM_EMAIL: "hola@reservas.test"
@@ -50,7 +51,7 @@ afterEach(() => {
 async function reactivate(body: Record<string, unknown>, token = "token-support"): Promise<Response> {
   const mod = (await import("../../../functions/reactivate-organization.ts")) as { default: (req: Request) => Promise<Response> };
   return mod.default(
-    new Request("https://insforge.test/functions/reactivate-organization", {
+    new Request("https://supabase.test/functions/v1/reactivate-organization", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ organization_id: "org-1", ...body })

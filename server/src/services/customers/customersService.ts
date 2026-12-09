@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { AppError, ErrorCodes } from "../../utils/AppError.js";
 import type { Customer } from "../../types/domain.js";
 
@@ -21,7 +21,7 @@ export async function findOrCreateCustomerByPhone(
   name?: string,
   email?: string
 ): Promise<Customer> {
-  const { data: existing, error: selectError } = await insforgeAdmin.database
+  const { data: existing, error: selectError } = await backend.database
     .from("customers")
     .select("*")
     .eq("organization_id", organizationId)
@@ -43,7 +43,7 @@ export async function findOrCreateCustomerByPhone(
     return existing as Customer;
   }
 
-  const { data: created, error: insertError } = await insforgeAdmin.database
+  const { data: created, error: insertError } = await backend.database
     .from("customers")
     .insert([{ organization_id: organizationId, phone, name: name ?? null, email: email ?? null }])
     .select("*")
@@ -52,7 +52,7 @@ export async function findOrCreateCustomerByPhone(
   if (!insertError) return created as Customer;
 
   if (insertError.code === "23505") {
-    const { data: winner, error: refetchError } = await insforgeAdmin.database
+    const { data: winner, error: refetchError } = await backend.database
       .from("customers")
       .select("*")
       .eq("organization_id", organizationId)
@@ -80,7 +80,7 @@ export async function ensureCustomerDetails(
   name?: string,
   email?: string
 ): Promise<Customer> {
-  const { data: existing, error } = await insforgeAdmin.database
+  const { data: existing, error } = await backend.database
     .from("customers")
     .select("*")
     .eq("organization_id", organizationId)
@@ -102,7 +102,7 @@ export async function updateCustomer(
   customerId: string,
   patch: Partial<Pick<Customer, "name" | "email" | "notes">>
 ): Promise<Customer> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("customers")
     .update(patch)
     .eq("organization_id", organizationId)
@@ -118,7 +118,7 @@ const ACTIVE_RESERVATION_STATUSES = ["pending", "confirmed"];
 
 /** Reservas activas de la página pública que el cliente vinculó a este chat ("Avisame por..."). */
 export async function getLinkedActiveReservations(organizationId: string, identity: string) {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("reservations")
     .select("*")
     .eq("organization_id", organizationId)
@@ -131,7 +131,7 @@ export async function getLinkedActiveReservations(organizationId: string, identi
 }
 
 export async function getCustomerActiveReservations(organizationId: string, customerId: string) {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("reservations")
     .select("*")
     .eq("organization_id", organizationId)

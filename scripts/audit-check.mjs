@@ -11,8 +11,8 @@ import { execFileSync } from "node:child_process";
 const ACCEPTED = {
   "GHSA-mrhx-c7xc-m3w5": {
     reason:
-      "zod 3 (consumo de memoria con colecciones enormes). Sin arreglo en zod 3 y @insforge/sdk depende de él; " +
-      "el servidor limita cada petición a 1 MB, lo que acota el riesgo. Migrar a zod 4 cuando InsForge lo soporte.",
+      "zod 3 (consumo de memoria con colecciones enormes). Sin arreglo en zod 3, que usan el panel y el servidor; " +
+      "el servidor limita cada petición a 1 MB, lo que acota el riesgo. Pendiente: migrar a zod 4.",
     reviewBy: "2027-01-31"
   }
 };

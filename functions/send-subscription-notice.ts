@@ -8,7 +8,7 @@
 // enviar nada) y después el envío. Un correo por negocio, al correo de su
 // perfil, para no exponer las direcciones de los demás. No se avisa a los
 // negocios cancelados ni a los que ya pagaron más allá de esa fecha.
-import { createAdminClient, createClient } from "npm:@insforge/sdk";
+import { createAdminClient, createUserClient } from "./_shared/backend.ts";
 import { sendEmail } from "./_shared/mailer.ts";
 import {
   ANNUAL_FREE_MONTHS,
@@ -24,7 +24,7 @@ import {
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 const BRAND_COLOR = "#B4513A";
@@ -98,12 +98,10 @@ function noticeEmail(businessName: string, effectiveDate: Date, appUrl: string):
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
@@ -126,7 +124,7 @@ export default async function handler(req: Request): Promise<Response> {
   }
   const dryRun = body.dry_run !== false;
 
-  const admin = createAdminClient({ baseUrl, apiKey: Deno.env.get("API_KEY")! });
+  const admin = createAdminClient();
   const [{ data: orgs, error: orgsError }, { data: profiles }, { data: confirmed }] = await Promise.all([
     admin.database.from("organizations").select("id, name, status, subscription_expires_at"),
     admin.database.from("business_profiles").select("organization_id, name, email"),
@@ -172,7 +170,7 @@ export default async function handler(req: Request): Promise<Response> {
   const appUrl = (Deno.env.get("APP_URL") ?? "").replace(/\/+$/, "");
   const failed: string[] = [];
   for (const recipient of recipients) {
-    const ok = await sendEmail(admin, { to: recipient.email, ...noticeEmail(recipient.name, effectiveDate, appUrl.startsWith("https://") ? appUrl : "") }, "subscription_notice_failed");
+    const ok = await sendEmail({ to: recipient.email, ...noticeEmail(recipient.name, effectiveDate, appUrl.startsWith("https://") ? appUrl : "") }, "subscription_notice_failed");
     if (!ok) failed.push(recipient.name);
   }
   console.log("subscription_notice_sent", { sent: recipients.length - failed.length, failed: failed.length, by: userData.user.id });

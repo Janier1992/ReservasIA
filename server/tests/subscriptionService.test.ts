@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
-let insforgeMockInstance = createInsforgeMock({});
+let backendMockInstance = createBackendMock({});
 
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -13,7 +13,7 @@ const { suspendExpiredSubscriptions } = await import("../src/services/subscripti
 
 describe("suspendExpiredSubscriptions", () => {
   it("suspende los negocios con la suscripción ya vencida", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       organizations: { data: [{ id: "org-1" }, { id: "org-2" }], error: null }
     });
 
@@ -22,7 +22,7 @@ describe("suspendExpiredSubscriptions", () => {
   });
 
   it("informa cero cuando no hay nada vencido (ninguna fila cumple los filtros)", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       organizations: { data: [], error: null }
     });
 
@@ -31,7 +31,7 @@ describe("suspendExpiredSubscriptions", () => {
   });
 
   it("nunca lanza excepción si falla la actualización, solo informa cero", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       organizations: { data: null, error: { message: "db down" } }
     });
 

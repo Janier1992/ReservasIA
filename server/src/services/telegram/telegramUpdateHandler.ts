@@ -1,5 +1,5 @@
 import { logger } from "../../lib/logger.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { handleInboundMessage } from "../conversations/inboundMessageHandler.js";
 import { runAgentTurn } from "../agent/agentRuntime.js";
 import { checkAgentTurn, RATE_LIMIT_NOTICE } from "../agent/agentRateLimit.js";
@@ -65,7 +65,7 @@ async function processPhotoMessage(
   try {
     const { bytes, mimeType } = await downloadTelegramPhoto(botToken, message.photo!);
     const storagePath = await uploadPaymentReceipt(organizationId, conversationId, bytes, mimeType);
-    await insforgeAdmin.database
+    await backend.database
       .from("messages")
       .update({ metadata: { storage_path: storagePath, mime_type: mimeType } })
       .eq("conversation_id", conversationId)

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { addMinutes, addWeeks, differenceInMinutes } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { z } from "zod";
 import { logger } from "../../lib/logger.js";
 import { AppError, ErrorCodes } from "../../utils/AppError.js";
@@ -81,7 +81,7 @@ async function allowedNotes(
 ): Promise<{ notes: string | null; dropped: boolean }> {
   const trimmed = notes?.trim() || null;
   if (!trimmed || customer.health_data_consent_at) return { notes: trimmed, dropped: false };
-  const { data: org } = await insforgeAdmin.database.from("organizations").select("business_type").eq("id", organizationId).maybeSingle();
+  const { data: org } = await backend.database.from("organizations").select("business_type").eq("id", organizationId).maybeSingle();
   if (org && requiresHealthDataConsent(org.business_type as string)) return { notes: null, dropped: true };
   return { notes: trimmed, dropped: false };
 }
@@ -120,7 +120,7 @@ async function executeConsultarDisponibilidad(rawArgs: unknown, ctx: AgentExecut
 
 async function executeObtenerInfoNegocio(_rawArgs: unknown, ctx: AgentExecutionContext) {
   return toResult(async () => {
-    const { data, error } = await insforgeAdmin.database
+    const { data, error } = await backend.database
       .from("business_profiles")
       .select(
         "name, description, address, phone, email, website, currency, cancellation_policy, special_instructions, deposit_enabled, deposit_mandatory, deposit_percentage, nequi_phone"
@@ -134,7 +134,7 @@ async function executeObtenerInfoNegocio(_rawArgs: unknown, ctx: AgentExecutionC
 
 async function executeConsultarServicios(_rawArgs: unknown, ctx: AgentExecutionContext) {
   return toResult(async () => {
-    const { data, error } = await insforgeAdmin.database
+    const { data, error } = await backend.database
       .from("services")
       .select("id, name, description, duration_minutes, price, currency")
       .eq("organization_id", ctx.organizationId)
@@ -196,14 +196,14 @@ async function executeCrearReserva(rawArgs: unknown, ctx: AgentExecutionContext)
     let durationMinutes = 60;
     let servicePrice: number | null = null;
 
-    const { data: profile } = await insforgeAdmin.database
+    const { data: profile } = await backend.database
       .from("business_profiles")
       .select("reservation_duration_minutes, deposit_enabled, deposit_mandatory, deposit_percentage, nequi_phone")
       .eq("organization_id", ctx.organizationId)
       .maybeSingle();
 
     if (args.service_id) {
-      const { data: service } = await insforgeAdmin.database
+      const { data: service } = await backend.database
         .from("services")
         .select("duration_minutes, price")
         .eq("organization_id", ctx.organizationId)
@@ -314,7 +314,7 @@ async function executeCrearReserva(rawArgs: unknown, ctx: AgentExecutionContext)
       // fallido tumbe la reserva completa, pero sí que quede registrado: el
       // panel no mostrará "Confirmar pago" en esa reserva.
       try {
-        const { error } = await insforgeAdmin.database
+        const { error } = await backend.database
           .from("reservations")
           .update({ payment_status: "awaiting_payment", deposit_amount: depositAmount })
           .eq("id", reservation.id);

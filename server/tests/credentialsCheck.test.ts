@@ -4,7 +4,7 @@ import { encryptCredentials, tryDecryptCredentials } from "../src/lib/credential
 
 /**
  * Credenciales cifradas con otra clave (pasa al cambiar
- * INTEGRATIONS_ENCRYPTION_KEY, o si Railway e InsForge tienen claves
+ * INTEGRATIONS_ENCRYPTION_KEY, o si Railway y Supabase tienen claves
  * distintas): una sola fila ilegible no puede dejar sin canal a los demás
  * negocios, y el panel tiene que pedir reconectar esa integración.
  */
@@ -16,8 +16,8 @@ const db = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   updates: [] as { id: unknown; patch: Record<string, unknown> }[]
 }));
-vi.mock("../src/lib/insforge.js", () => ({
-  insforgeAdmin: {
+vi.mock("../src/lib/backend.js", () => ({
+  backend: {
     database: {
       from: () => {
         let patch: Record<string, unknown> | null = null;

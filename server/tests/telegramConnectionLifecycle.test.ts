@@ -12,8 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const db = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[] }));
-vi.mock("../src/lib/insforge.js", () => ({
-  insforgeAdmin: {
+vi.mock("../src/lib/backend.js", () => ({
+  backend: {
     database: {
       from: () => {
         const filters: Record<string, unknown> = {};

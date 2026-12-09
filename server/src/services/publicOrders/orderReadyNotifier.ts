@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { createScheduledJob } from "../../lib/scheduledJob.js";
 import { loadConnectedTelegramBotToken, sendTelegramMessage } from "../telegram/telegramService.js";
@@ -27,7 +27,7 @@ interface ReadyOrder {
  * dos instancias del server corren a la vez, solo una lo consigue y avisa.
  */
 async function claim(orderId: string, now: Date): Promise<boolean> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("walk_ins")
     .update({ notified_at: now.toISOString() })
     .eq("id", orderId)
@@ -37,7 +37,7 @@ async function claim(orderId: string, now: Date): Promise<boolean> {
 }
 
 async function businessName(organizationId: string): Promise<string> {
-  const { data } = await insforgeAdmin.database.from("business_profiles").select("name").eq("organization_id", organizationId).maybeSingle();
+  const { data } = await backend.database.from("business_profiles").select("name").eq("organization_id", organizationId).maybeSingle();
   return (data as { name?: string } | null)?.name ?? "";
 }
 
@@ -54,7 +54,7 @@ async function deliver(order: ReadyOrder, text: string): Promise<void> {
 /** Deja el aviso en la conversación del cliente, para que se vea en el Inbox. */
 async function logInInbox(order: ReadyOrder, text: string): Promise<void> {
   const externalId = order.notify_channel === "telegram" ? order.notify_identity.slice(TELEGRAM_PREFIX.length) : order.notify_identity;
-  const { data: conversation } = await insforgeAdmin.database
+  const { data: conversation } = await backend.database
     .from("conversations")
     .select("id")
     .eq("organization_id", order.organization_id)
@@ -63,13 +63,13 @@ async function logInInbox(order: ReadyOrder, text: string): Promise<void> {
     .maybeSingle();
   const conversationId = (conversation as { id?: string } | null)?.id;
   if (!conversationId) return;
-  await insforgeAdmin.database
+  await backend.database
     .from("messages")
     .insert([{ organization_id: order.organization_id, conversation_id: conversationId, role: "assistant", content: text }]);
 }
 
 export async function sendReadyOrderNotifications(now = new Date()): Promise<{ sent: number; failed: number }> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("walk_ins")
     .select("id, organization_id, customer_name, notify_channel, notify_identity, ticket_number, order_items, services(name)")
     .not("ready_at", "is", null)
@@ -96,7 +96,7 @@ export async function sendReadyOrderNotifications(now = new Date()): Promise<{ s
       logger.warn({ walkInId: order.id, organizationId: order.organization_id, err }, "order_ready_notify_failed");
       // Sin reintento automático (un bot bloqueado fallaría para siempre): el
       // panel muestra que no se pudo avisar.
-      await insforgeAdmin.database
+      await backend.database
         .from("walk_ins")
         .update({ notify_error: err instanceof Error ? err.message.slice(0, 200) : "No se pudo enviar el aviso." })
         .eq("id", order.id);

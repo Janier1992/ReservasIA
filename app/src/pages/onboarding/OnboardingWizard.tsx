@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { slugify } from "@/lib/slug";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Step1Name } from "./steps/Step1Name";
@@ -47,7 +47,7 @@ export function OnboardingWizard() {
   async function createOrganization(name: string, businessType: string, timezone: string) {
     setSaving(true);
     try {
-      const { data: org, error } = await insforge.database.rpc("create_organization_with_owner", {
+      const { data: org, error } = await supabase.rpc("create_organization_with_owner", {
         p_name: name,
         p_slug: slugify(name),
         p_business_type: businessType,
@@ -69,7 +69,7 @@ export function OnboardingWizard() {
     if (!data.organizationId) return;
     setSaving(true);
     try {
-      const { error } = await insforge.database
+      const { error } = await supabase
         .from("business_profiles")
         .update(info)
         .eq("organization_id", data.organizationId);
@@ -87,8 +87,8 @@ export function OnboardingWizard() {
     if (!data.organizationId) return;
     setSaving(true);
     try {
-      await insforge.database.from("business_hour_periods").delete().eq("organization_id", data.organizationId);
-      const { error } = await insforge.database.from("business_hour_periods").insert(
+      await supabase.from("business_hour_periods").delete().eq("organization_id", data.organizationId);
+      const { error } = await supabase.from("business_hour_periods").insert(
         hours.map((h) => ({
           organization_id: data.organizationId,
           day_of_week: h.day_of_week,
@@ -112,7 +112,7 @@ export function OnboardingWizard() {
     setSaving(true);
     try {
       if (services.length > 0) {
-        const { error } = await insforge.database
+        const { error } = await supabase
           .from("services")
           .insert(services.map((s) => ({ organization_id: data.organizationId, ...s })));
         if (error) throw error;
@@ -131,13 +131,13 @@ export function OnboardingWizard() {
     setSaving(true);
     try {
       if (resources.length > 0) {
-        const { error } = await insforge.database
+        const { error } = await supabase
           .from("resources")
           .insert(resources.map((r) => ({ organization_id: data.organizationId, ...r })));
         if (error) throw error;
       }
       if (capacityTotal !== null) {
-        const { error } = await insforge.database
+        const { error } = await supabase
           .from("business_profiles")
           .update({ capacity_total: capacityTotal })
           .eq("organization_id", data.organizationId);
@@ -156,7 +156,7 @@ export function OnboardingWizard() {
     if (!data.organizationId) return;
     setSaving(true);
     try {
-      const { error } = await insforge.database
+      const { error } = await supabase
         .from("agents")
         .update({ name: agent.agentName, tone: agent.agentTone, language: agent.agentLanguage })
         .eq("organization_id", data.organizationId);

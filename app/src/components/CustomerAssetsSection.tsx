@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,7 +36,7 @@ export function CustomerAssetsSection({ organizationId, customerId, definition, 
   const { data: assets = [] } = useQuery({
     queryKey,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("customer_assets")
         .select("*")
         .eq("organization_id", organizationId)
@@ -71,8 +71,8 @@ export function CustomerAssetsSection({ organizationId, customerId, definition, 
       notes: form.notes.trim() || null
     };
     const { error } = form.id
-      ? await insforge.database.from("customer_assets").update(row).eq("id", form.id)
-      : await insforge.database.from("customer_assets").insert([row]);
+      ? await supabase.from("customer_assets").update(row).eq("id", form.id)
+      : await supabase.from("customer_assets").insert([row]);
     setSaving(false);
     if (error) {
       toast.error(assetErrorMessage(error, definition));
@@ -86,7 +86,7 @@ export function CustomerAssetsSection({ organizationId, customerId, definition, 
 
   async function remove(asset: CustomerAsset) {
     if (!window.confirm(`¿Eliminar "${asset.label}"? Las reservas vinculadas quedan sin ficha.`)) return;
-    const { error } = await insforge.database.from("customer_assets").delete().eq("id", asset.id);
+    const { error } = await supabase.from("customer_assets").delete().eq("id", asset.id);
     if (error) {
       toast.error(error.message);
       return;

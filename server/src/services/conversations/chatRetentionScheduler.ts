@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { createScheduledJob } from "../../lib/scheduledJob.js";
 
@@ -12,7 +12,7 @@ export const CHAT_RETENTION_DAYS = 365;
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // la retención es de meses: no hace falta más seguido.
 
 export async function purgeOldChatHistory(): Promise<void> {
-  const { data, error } = await insforgeAdmin.database.rpc("purge_old_chat_history", { p_retention_days: CHAT_RETENTION_DAYS });
+  const { data, error } = await backend.database.rpc("purge_old_chat_history", { p_retention_days: CHAT_RETENTION_DAYS });
   if (error) throw error;
   const row = (Array.isArray(data) ? data[0] : data) as { deleted_messages?: number; deleted_conversations?: number } | null;
   if (row?.deleted_messages || row?.deleted_conversations) {

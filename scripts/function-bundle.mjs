@@ -1,8 +1,8 @@
-// Código que se publica de cada Edge Function. InsForge recibe un solo
-// archivo por función, así que una función que importa código del repo con
-// rutas relativas (por ejemplo agent-preview, que usa las instrucciones del
-// agente de server/src) se empaqueta con esbuild en un único archivo. Las
-// demás se publican tal cual están en functions/.
+// Código que se publica de cada Edge Function. Cada función se publica como
+// un solo archivo, así que la que importa código del repo con rutas relativas
+// (functions/_shared/, o las instrucciones del agente de server/src en
+// agent-preview) se empaqueta con esbuild en un único archivo. Las demás se
+// publican tal cual están en functions/.
 //
 // Los paquetes de npm no se meten en el paquete: quedan como import
 // "npm:<paquete>" para que los resuelva Deno, igual que en el resto de las

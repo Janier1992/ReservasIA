@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Send, MessageCircle, CalendarDays, Bot } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Badge } from "@/components/ui/badge";
 import { subscriptionState } from "@/lib/subscription";
 import { EmptyTableRow } from "@/components/EmptyTableRow";
@@ -41,7 +41,7 @@ export function SupportBusinessesListPage() {
   } = useQuery({
     queryKey: ["support-businesses"],
     queryFn: async () => {
-      const { data: orgs, error: orgsError } = await insforge.database
+      const { data: orgs, error: orgsError } = await supabase
         .from("organizations")
         .select("*")
         .order("created_at", { ascending: false });
@@ -53,10 +53,10 @@ export function SupportBusinessesListPage() {
       const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
       const [agentsRes, integrationsRes, reservationsRes, profilesRes] = await Promise.all([
-        insforge.database.from("agents").select("organization_id, enabled").in("organization_id", orgIds),
-        insforge.database.from("integrations").select("organization_id, provider, status").in("organization_id", orgIds),
-        insforge.database.from("reservations").select("organization_id").in("organization_id", orgIds).gte("created_at", sevenDaysAgo),
-        insforge.database.from("business_profiles").select("organization_id, name").in("organization_id", orgIds)
+        supabase.from("agents").select("organization_id, enabled").in("organization_id", orgIds),
+        supabase.from("integrations").select("organization_id, provider, status").in("organization_id", orgIds),
+        supabase.from("reservations").select("organization_id").in("organization_id", orgIds).gte("created_at", sevenDaysAgo),
+        supabase.from("business_profiles").select("organization_id, name").in("organization_id", orgIds)
       ]);
       if (agentsRes.error) throw agentsRes.error;
       if (integrationsRes.error) throw integrationsRes.error;

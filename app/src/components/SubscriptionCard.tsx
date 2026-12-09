@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CreditCard } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { functionsClient } from "@/lib/functionsClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -96,7 +96,7 @@ export function SubscriptionCard({ organizationId }: { organizationId: string })
   const { data: allPayments = [] } = useQuery({
     queryKey: ["subscription-payments", organizationId],
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("subscription_payments")
         .select("*")
         .eq("organization_id", organizationId)

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakeDb } from "./stubs/fakeInsforge.js";
+import { resetFakeDb } from "./stubs/fakeSupabase.js";
 
 /**
  * Permisos de todas las Edge Functions (functions/): sin sesión, con una
@@ -12,8 +12,9 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER_ORG = "22222222-2222-4222-8222-222222222222";
 
 const ENV: Record<string, string> = {
-  INSFORGE_BASE_URL: "https://insforge.test",
-  API_KEY: "admin-key",
+  SUPABASE_URL: "https://supabase.test",
+  SUPABASE_ANON_KEY: "anon-key",
+  SUPABASE_SERVICE_ROLE_KEY: "admin-key",
   SERVER_PUBLIC_URL: "https://server.test",
   OAUTH_STATE_SECRET: "a-test-secret-with-enough-length",
   GOOGLE_CLIENT_ID: "client-id",
@@ -57,7 +58,8 @@ const CASES: FunctionCase[] = [
   { name: "get-subscription-receipt-url", method: "GET", allowed: "membersOrSupport", query: { payment_id: "pay-1" } },
   { name: "wompi-checkout", method: "POST", allowed: "admins", body: { organization_id: ORG, option_id: "monthly" } },
   { name: "send-subscription-notice", method: "POST", allowed: "support", body: { effective_date: "2026-12-03", dry_run: false } },
-  { name: "reactivate-organization", method: "POST", allowed: "support", body: { organization_id: ORG, grace_date: "2099-01-01" } }
+  { name: "reactivate-organization", method: "POST", allowed: "support", body: { organization_id: ORG, grace_date: "2099-01-01" } },
+  { name: "team-invite-email", method: "POST", allowed: "admins", body: { invite_id: "inv-1" } }
 ];
 
 const USERS = { owner: "user-owner", staff: "user-staff", outsider: "user-outsider" };
@@ -75,14 +77,15 @@ function seed() {
         { organization_id: OTHER_ORG, user_id: USERS.outsider, role: "owner" }
       ],
       support_staff: [{ user_id: "user-support", active: true }],
-      subscription_payments: [{ id: "pay-1", organization_id: ORG, status: "pending", receipt_storage_path: "r.jpg" }]
+      subscription_payments: [{ id: "pay-1", organization_id: ORG, status: "pending", receipt_storage_path: "r.jpg" }],
+      organization_invites: [{ id: "inv-1", organization_id: ORG, email: "nuevo@test.local", role: "staff", status: "pending" }]
     },
     { "token-owner": USERS.owner, "token-staff": USERS.staff, "token-outsider": USERS.outsider, "token-support": "user-support" }
   );
 }
 
 function request(c: FunctionCase, token?: string): Request {
-  const url = new URL(`https://insforge.test/functions/${c.name}`);
+  const url = new URL(`https://supabase.test/functions/v1/${c.name}`);
   for (const [k, v] of Object.entries(c.query ?? {})) url.searchParams.set(k, v);
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -116,7 +119,7 @@ afterEach(() => {
 describe.each(CASES)("Edge Function $name", (c) => {
   it("responde la verificación previa de CORS del navegador", async () => {
     const mod = (await import(`../../../functions/${c.name}.ts`)) as { default: (req: Request) => Promise<Response> };
-    const res = await mod.default(new Request(`https://insforge.test/functions/${c.name}`, { method: "OPTIONS" }));
+    const res = await mod.default(new Request(`https://supabase.test/functions/v1/${c.name}`, { method: "OPTIONS" }));
     expect([200, 204]).toContain(res.status);
   });
 

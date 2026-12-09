@@ -12,7 +12,7 @@ export const integrationsRouter = Router();
  * el `state` firmado por la Edge Function google-oauth-start. El resto de
  * las operaciones de integraciones (conectar/desconectar canales y
  * Google, generar la URL de consentimiento) vive en Edge Functions,
- * porque el frontend no tiene forma de adjuntar el token de InsForge a
+ * porque el panel no le adjunta el token de sesión a
  * este servicio externo (ver PRP).
  */
 integrationsRouter.get("/google/callback", async (req, res) => {

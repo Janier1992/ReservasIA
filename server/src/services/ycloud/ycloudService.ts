@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { readIntegrationCredentials } from "../integrations/credentialsCheck.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 
 /**
@@ -69,7 +69,7 @@ export function verifyYCloudSignature(secret: string, header: string | undefined
 
 /** Integración de YCloud conectada del negocio, o null si no la tiene. */
 export async function loadYCloudIntegration(organizationId: string): Promise<YCloudIntegration | null> {
-  const { data } = await insforgeAdmin.database
+  const { data } = await backend.database
     .from("integrations")
     .select("credentials, metadata, status")
     .eq("organization_id", organizationId)
@@ -124,7 +124,7 @@ export async function claimSentMessage(organizationId: string, customerPhone: st
     .filter((id): id is string => Boolean(id))
     .map((id) => ({ organization_id: organizationId, channel: "whatsapp", external_conversation_id: customerPhone, external_message_id: id }));
   if (rows.length === 0) return;
-  const { error } = await insforgeAdmin.database.from("inbound_message_claims").insert(rows);
+  const { error } = await backend.database.from("inbound_message_claims").insert(rows);
   if (error && (error as { code?: string }).code !== "23505") {
     logger.warn({ organizationId, err: error }, "ycloud_sent_message_claim_failed");
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 const createReservationMock = vi.fn();
 const ensureCustomerDetailsMock = vi.fn();
@@ -19,10 +19,10 @@ vi.mock("../src/services/customers/customersService.js", () => ({
   getLinkedActiveReservations: vi.fn()
 }));
 
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -40,7 +40,7 @@ const ctx = {
 describe("crear_reserva con repetir_semanas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       business_profiles: {
         data: { reservation_duration_minutes: 60, deposit_enabled: false, deposit_mandatory: false, deposit_percentage: null, nequi_phone: null },
         error: null

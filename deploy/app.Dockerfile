@@ -3,7 +3,7 @@
 # "deploy/app.Dockerfile" y Docker Context Path ".".
 #
 # Las VITE_* quedan dentro del sitio al compilar: van como "Build Args" en
-# Dokploy (no son secretos: la clave anónima de InsForge es pública).
+# Dokploy (no son secretos: la clave anónima de Supabase es pública).
 # SERVER_UPSTREAM (variable de entorno, no build arg) es la URL del servidor,
 # para reenviarle la vuelta de Google Calendar (/api/integrations/google/callback).
 # Está en deploy/ y no se llama "Dockerfile" a propósito: así Railway y Vercel
@@ -12,14 +12,14 @@
 
 FROM node:20-slim AS build
 WORKDIR /repo
-ARG VITE_INSFORGE_URL
-ARG VITE_INSFORGE_ANON_KEY
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
 ARG VITE_API_URL
 ARG VITE_VAPID_PUBLIC_KEY
 ARG VITE_SUBSCRIPTION_NEQUI_NUMBER
 ARG VITE_WOMPI_ENABLED
-ENV VITE_INSFORGE_URL=$VITE_INSFORGE_URL \
-    VITE_INSFORGE_ANON_KEY=$VITE_INSFORGE_ANON_KEY \
+ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL \
+    VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY \
     VITE_API_URL=$VITE_API_URL \
     VITE_VAPID_PUBLIC_KEY=$VITE_VAPID_PUBLIC_KEY \
     VITE_SUBSCRIPTION_NEQUI_NUMBER=$VITE_SUBSCRIPTION_NEQUI_NUMBER \

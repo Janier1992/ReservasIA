@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 const customer = (name: string, phone: string) => ({ name, phone });
 
@@ -8,9 +8,9 @@ const recent = vi.hoisted(() => ({
   surveys: [] as { organization_id: string; customer_id: string; reservation_id: string }[]
 }));
 
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return createInsforgeMock({
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return createBackendMock({
       reservations: {
         data: [
           { id: "r1", organization_id: "org-1", customer_id: "c1", conversation_id: "t1", customer_name: null, customers: customer("Ana Ruiz", "telegram:111") },

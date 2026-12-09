@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInsforgeMock, type TableResponse } from "./helpers/insforgeMock.js";
+import { createBackendMock, type TableResponse } from "./helpers/backendMock.js";
 
-let db: ReturnType<typeof createInsforgeMock>;
+let db: ReturnType<typeof createBackendMock>;
 const sendTelegramMessageMock = vi.fn();
 
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
     return db;
   }
 }));
@@ -24,7 +24,7 @@ const ok = (data: unknown) => ({ data, error: null });
 const restaurant = { id: "org-1", slug: "antojitos", business_type: "restaurant", timezone: "America/Bogota", status: "active", disabled_modules: [] };
 
 function useDb(tables: Record<string, TableResponse>) {
-  db = createInsforgeMock(tables);
+  db = createBackendMock(tables);
 }
 
 beforeEach(() => sendTelegramMessageMock.mockReset());

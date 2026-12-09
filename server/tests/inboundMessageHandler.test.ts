@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
-let insforgeMockInstance = createInsforgeMock({});
+let backendMockInstance = createBackendMock({});
 
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -30,7 +30,7 @@ const input = {
 // Devuelve las queries encadenadas que se abrieron sobre una tabla, para
 // inspeccionar qué métodos (insert/delete/lt/...) se llamaron.
 function queriesFor(table: string) {
-  const from = insforgeMockInstance.database.from as ReturnType<typeof vi.fn>;
+  const from = backendMockInstance.database.from as ReturnType<typeof vi.fn>;
   return from.mock.calls
     .map((call, i) => ({ table: call[0] as string, query: from.mock.results[i].value as Record<string, ReturnType<typeof vi.fn>> }))
     .filter((c) => c.table === table)
@@ -43,7 +43,7 @@ describe("handleInboundMessage: mensajes repetidos", () => {
   });
 
   it("omite un mensaje que otro proceso ya tomó", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       inbound_message_claims: { data: null, error: { code: "23505", message: "duplicate key" } }
     });
 
@@ -54,7 +54,7 @@ describe("handleInboundMessage: mensajes repetidos", () => {
   });
 
   it("libera el mensaje si falla al guardarlo, para que un reenvío no se descarte como duplicado", async () => {
-    insforgeMockInstance = createInsforgeMock({ inbound_message_claims: { data: null, error: null } });
+    backendMockInstance = createBackendMock({ inbound_message_claims: { data: null, error: null } });
     findOrCreateCustomerByPhoneMock.mockRejectedValue(new Error("db down"));
 
     await expect(handleInboundMessage(input)).rejects.toThrow("db down");
@@ -67,7 +67,7 @@ describe("handleInboundMessage: mensajes repetidos", () => {
   });
 
   it("libera el mensaje cuando la inserción devuelve un error (el SDK no lanza excepción)", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       inbound_message_claims: { data: null, error: null },
       conversations: { data: { id: "conv-1", customer_id: "cust-1", status: "active" }, error: null },
       messages: { data: null, error: { message: "insert failed" } }
@@ -82,7 +82,7 @@ describe("handleInboundMessage: mensajes repetidos", () => {
   });
 
   it("conserva la toma del mensaje cuando se guarda", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       inbound_message_claims: { data: null, error: null },
       conversations: { data: { id: "conv-1", customer_id: "cust-1", status: "active" }, error: null },
       messages: { data: null, error: null }
@@ -100,7 +100,7 @@ describe("handleInboundMessage: mensajes repetidos", () => {
 
 describe("purgeOldInboundMessageClaims", () => {
   it("borra las tomas de mensajes más viejas que el plazo de retención", async () => {
-    insforgeMockInstance = createInsforgeMock({ inbound_message_claims: { data: null, error: null } });
+    backendMockInstance = createBackendMock({ inbound_message_claims: { data: null, error: null } });
     const now = new Date("2026-09-26T12:00:00Z");
 
     await purgeOldInboundMessageClaims(now);
@@ -111,7 +111,7 @@ describe("purgeOldInboundMessageClaims", () => {
   });
 
   it("deja ver el error de la base para que la tarea programada lo registre", async () => {
-    insforgeMockInstance = createInsforgeMock({ inbound_message_claims: { data: null, error: { message: "boom" } } });
+    backendMockInstance = createBackendMock({ inbound_message_claims: { data: null, error: { message: "boom" } } });
     await expect(purgeOldInboundMessageClaims()).rejects.toBeTruthy();
   });
 });

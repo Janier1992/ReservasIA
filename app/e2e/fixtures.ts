@@ -2,7 +2,7 @@ import type { Page, Route } from "@playwright/test";
 
 /** Direcciones con las que se compila la app para estas pruebas (ver playwright.config.ts). */
 export const API = "https://api.e2e.test";
-export const INSFORGE = "https://insforge.e2e.test";
+export const SUPABASE = "https://supabase.e2e.test";
 
 const service = (id: string, name: string, price: number, extra: Record<string, unknown> = {}) => ({
   id,
@@ -46,12 +46,12 @@ export interface Sent {
 }
 
 /**
- * Simula el servidor (Railway) y bloquea InsForge: ninguna prueba sale a
+ * Simula el servidor (Railway) y bloquea Supabase: ninguna prueba sale a
  * internet ni toca datos reales.
  */
 export async function mockBackend(page: Page): Promise<Sent> {
   const sent: Sent = { bookings: [], orders: [] };
-  await page.route(`${INSFORGE}/**`, (route) => route.fulfill({ status: 401, json: {} }));
+  await page.route(`${SUPABASE}/**`, (route) => route.fulfill({ status: 401, json: {} }));
   await page.route(`${API}/**`, async (route: Route) => {
     const url = new URL(route.request().url());
     const business = url.pathname.includes(RESTAURANT.slug) ? RESTAURANT : BARBERSHOP;

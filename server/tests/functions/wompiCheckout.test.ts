@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb, resetFakeDb } from "./stubs/fakeInsforge.js";
+import { fakeDb, resetFakeDb } from "./stubs/fakeSupabase.js";
 
 /**
  * wompi-checkout: el monto sale de los precios vigentes (nunca del
@@ -10,8 +10,9 @@ import { fakeDb, resetFakeDb } from "./stubs/fakeInsforge.js";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const BASE_ENV: Record<string, string> = {
-  INSFORGE_BASE_URL: "https://insforge.test",
-  API_KEY: "admin-key",
+  SUPABASE_URL: "https://supabase.test",
+  SUPABASE_ANON_KEY: "anon-key",
+  SUPABASE_SERVICE_ROLE_KEY: "admin-key",
   WOMPI_PUBLIC_KEY: "pub_test_abc",
   WOMPI_INTEGRITY_SECRET: "test_integrity_secret",
   APP_URL: "https://reservas.test"
@@ -43,7 +44,7 @@ afterEach(() => {
 async function checkout(body: Record<string, unknown>, token = "token-owner"): Promise<Response> {
   const mod = (await import("../../../functions/wompi-checkout.ts")) as { default: (req: Request) => Promise<Response> };
   return mod.default(
-    new Request("https://insforge.test/functions/wompi-checkout", {
+    new Request("https://supabase.test/functions/v1/wompi-checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ organization_id: ORG, ...body })

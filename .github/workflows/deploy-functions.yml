@@ -1,13 +1,13 @@
 name: Deploy Edge Functions
 
-# Publica las Edge Functions de functions/ en InsForge: en cada push a main,
+# Publica las Edge Functions de functions/ en Supabase: en cada push a main,
 # solo las afectadas por los archivos que cambiaron (scripts/changed-functions.mjs
 # mira de qué archivos depende cada una: su propio .ts, functions/_shared/ o
 # código del server que importa, como las instrucciones del agente en
 # agent-preview). A mano: Actions → Deploy Edge Functions → Run workflow, con
 # los nombres separados por espacio (vacío = todas). Necesita los secretos
-# del repositorio INSFORGE_URL e INSFORGE_API_KEY (los mismos valores que usa
-# el compute service en Railway).
+# del repositorio SUPABASE_ACCESS_TOKEN (token personal de la cuenta de
+# Supabase) y SUPABASE_PROJECT_REF (el id del proyecto, el de la URL).
 on:
   push:
     branches: [main]
@@ -55,11 +55,11 @@ jobs:
             echo "Funciones afectadas: ${changed:-ninguna}"
             echo "slugs=$changed" >> "$GITHUB_OUTPUT"
           fi
-      - name: Publicar en InsForge
+      - name: Publicar en Supabase
         if: github.event_name == 'workflow_dispatch' || steps.pick.outputs.slugs != ''
         env:
-          INSFORGE_URL: ${{ secrets.INSFORGE_URL }}
-          INSFORGE_API_KEY: ${{ secrets.INSFORGE_API_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           SLUGS: ${{ steps.pick.outputs.slugs }}
         # $SLUGS sin comillas a propósito: un argumento por función.
-        run: node scripts/deploy-functions-api.mjs $SLUGS
+        run: node scripts/deploy-functions.mjs $SLUGS

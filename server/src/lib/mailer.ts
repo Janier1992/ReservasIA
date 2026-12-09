@@ -1,14 +1,13 @@
 import { env } from "../config/env.js";
-import { insforgeAdmin } from "./insforge.js";
 
 /**
  * Envío de correos transaccionales (confirmaciones de reserva y alertas).
  *
- * Si Brevo está configurado (BREVO_API_KEY y MAIL_FROM_EMAIL), el correo sale
- * por su API web: InsForge no envía correos propios en el plan gratis y
+ * Los correos salen por la API web de Brevo (BREVO_API_KEY y MAIL_FROM_EMAIL):
+ * Supabase no envía correos de la aplicación (solo los de inicio de sesión) y
  * Railway bloquea SMTP en sus planes básicos, así que una API por HTTPS es lo
- * que funciona en todos los casos. Sin Brevo se sigue usando InsForge, como
- * antes. Nunca lanza: devuelve { ok, error } para que quien llama decida.
+ * que funciona en todos los casos. Sin Brevo configurado no sale nada y se
+ * informa. Nunca lanza: devuelve { ok, error } para que quien llama decida.
  */
 export interface OutgoingEmail {
   to: string | string[];
@@ -17,7 +16,7 @@ export interface OutgoingEmail {
   replyTo?: string;
 }
 
-export type MailProvider = "brevo" | "insforge";
+export type MailProvider = "brevo" | "none";
 
 export interface SendResult {
   ok: boolean;
@@ -30,11 +29,12 @@ const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
 const BREVO_TIMEOUT_MS = 10_000;
 
 export function activeMailProvider(): MailProvider {
-  return env.BREVO_API_KEY && env.MAIL_FROM_EMAIL ? "brevo" : "insforge";
+  return env.BREVO_API_KEY && env.MAIL_FROM_EMAIL ? "brevo" : "none";
 }
 
 export async function sendEmail(email: OutgoingEmail): Promise<SendResult> {
-  return activeMailProvider() === "brevo" ? sendWithBrevo(email) : sendWithInsforge(email);
+  if (activeMailProvider() === "brevo") return sendWithBrevo(email);
+  return { ok: false, provider: "none", error: "Correo no configurado: faltan BREVO_API_KEY y MAIL_FROM_EMAIL" };
 }
 
 async function sendWithBrevo(email: OutgoingEmail): Promise<SendResult> {
@@ -58,15 +58,5 @@ async function sendWithBrevo(email: OutgoingEmail): Promise<SendResult> {
     return { ok: false, provider: "brevo", error: `HTTP ${res.status}${body?.code ? ` ${body.code}` : ""}: ${body?.message ?? "sin detalle"}`.slice(0, 300) };
   } catch (err) {
     return { ok: false, provider: "brevo", error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-async function sendWithInsforge(email: OutgoingEmail): Promise<SendResult> {
-  try {
-    const { error } = await insforgeAdmin.emails.send({ to: email.to, subject: email.subject, html: email.html, replyTo: email.replyTo });
-    if (!error) return { ok: true, provider: "insforge" };
-    return { ok: false, provider: "insforge", error: (error as { message?: string }).message ?? "InsForge no envió el correo" };
-  } catch (err) {
-    return { ok: false, provider: "insforge", error: err instanceof Error ? err.message : String(err) };
   }
 }

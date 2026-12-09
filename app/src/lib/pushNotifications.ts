@@ -1,4 +1,4 @@
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { env } from "@/lib/env";
 
 export function isPushSupported(): boolean {
@@ -53,7 +53,7 @@ export async function subscribeToPush(organizationId: string, userId: string): P
     });
   }
 
-  const { error } = await insforge.database
+  const { error } = await supabase
     .from("push_subscriptions")
     .upsert([subscriptionToRow(subscription, organizationId, userId)], { onConflict: "endpoint" });
 
@@ -68,7 +68,7 @@ export async function unsubscribeFromPush(): Promise<void> {
 
   const endpoint = subscription.endpoint;
   await subscription.unsubscribe();
-  await insforge.database.from("push_subscriptions").delete().eq("endpoint", endpoint);
+  await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
 }
 
 export async function hasActivePushSubscription(): Promise<boolean> {

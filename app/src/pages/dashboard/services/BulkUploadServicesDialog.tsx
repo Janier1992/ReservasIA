@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { UploadCloud, Download } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
@@ -54,7 +54,7 @@ export function BulkUploadServicesDialog({
     if (!preview || preview.rows.length === 0) return;
     setUploading(true);
     try {
-      const { error } = await insforge.database.from("services").insert(
+      const { error } = await supabase.from("services").insert(
         preview.rows.map((r) => ({
           organization_id: organizationId,
           name: r.name,

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useCurrentBusinessTheme } from "@/hooks/useBusinessTheme";
 import { Input } from "@/components/ui/input";
@@ -48,7 +48,7 @@ export function CustomersPage() {
     queryKey: ["customers", currentOrganizationId, search],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      let query = insforge.database
+      let query = supabase
         .from("customers")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -64,7 +64,7 @@ export function CustomersPage() {
     queryKey: ["customer-detail-reservations", selected?.id],
     enabled: !!selected,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("reservations")
         .select("*")
         .eq("customer_id", selected!.id)
@@ -81,7 +81,7 @@ export function CustomersPage() {
     );
     if (!ok) return;
     // erase_customer borra también sus chats y sus datos en reservas y llegadas (Ley 1581).
-    const { error } = await insforge.database.rpc("erase_customer", { p_customer_id: customer.id });
+    const { error } = await supabase.rpc("erase_customer", { p_customer_id: customer.id });
     if (error) {
       toast.error(error.message);
       return;
@@ -97,7 +97,7 @@ export function CustomersPage() {
       toast.error("El email no tiene un formato válido.");
       return;
     }
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("customers")
       .update({
         name: editForm.name.trim() || null,

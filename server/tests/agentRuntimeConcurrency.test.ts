@@ -46,8 +46,8 @@ function makeMessagesQuery() {
   return obj;
 }
 
-vi.mock("../src/lib/insforge.js", () => ({
-  insforgeAdmin: { database: { from: vi.fn(() => makeMessagesQuery()) } }
+vi.mock("../src/lib/backend.js", () => ({
+  backend: { database: { from: vi.fn(() => makeMessagesQuery()) } }
 }));
 
 function delay(ms: number) {

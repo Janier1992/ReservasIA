@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeft, Trash2 } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { functionsClient } from "@/lib/functionsClient";
 import { useAuth } from "@/hooks/useAuth";
 import { useSupportStaff } from "@/hooks/useSupportStaff";
@@ -71,7 +71,7 @@ export function SupportBusinessDetailPage() {
     queryKey: ["support-business-org", orgId],
     enabled: !!orgId,
     queryFn: async () => {
-      const { data, error } = await insforge.database.from("organizations").select("*").eq("id", orgId).maybeSingle();
+      const { data, error } = await supabase.from("organizations").select("*").eq("id", orgId).maybeSingle();
       if (error) throw error;
       return data as Organization | null;
     }
@@ -81,7 +81,7 @@ export function SupportBusinessDetailPage() {
     queryKey: ["support-business-profile", orgId],
     enabled: !!orgId,
     queryFn: async () => {
-      const { data, error } = await insforge.database.from("business_profiles").select("*").eq("organization_id", orgId).maybeSingle();
+      const { data, error } = await supabase.from("business_profiles").select("*").eq("organization_id", orgId).maybeSingle();
       if (error) throw error;
       return data as BusinessProfile | null;
     }
@@ -91,7 +91,7 @@ export function SupportBusinessDetailPage() {
     queryKey: ["support-business-agent", orgId],
     enabled: !!orgId,
     queryFn: async () => {
-      const { data, error } = await insforge.database.from("agents").select("*").eq("organization_id", orgId).maybeSingle();
+      const { data, error } = await supabase.from("agents").select("*").eq("organization_id", orgId).maybeSingle();
       if (error) throw error;
       return data as AgentConfig | null;
     }
@@ -101,7 +101,7 @@ export function SupportBusinessDetailPage() {
     queryKey: ["support-business-integrations", orgId],
     enabled: !!orgId,
     queryFn: async () => {
-      const { data, error } = await insforge.database.from("integrations").select("provider, status, connected_at").eq("organization_id", orgId);
+      const { data, error } = await supabase.from("integrations").select("provider, status, connected_at").eq("organization_id", orgId);
       if (error) throw error;
       return data as { provider: string; status: string; connected_at: string | null }[];
     }
@@ -111,7 +111,7 @@ export function SupportBusinessDetailPage() {
     queryKey: ["support-business-reservations", orgId],
     enabled: !!orgId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("reservations")
         .select("*")
         .eq("organization_id", orgId)
@@ -126,7 +126,7 @@ export function SupportBusinessDetailPage() {
     queryKey: ["support-business-conversations", orgId],
     enabled: !!orgId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("conversations")
         .select("*, customers(name, phone)")
         .eq("organization_id", orgId)
@@ -144,7 +144,7 @@ export function SupportBusinessDetailPage() {
     queryKey: ["support-subscription-payments", orgId],
     enabled: !!orgId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("subscription_payments")
         .select("*")
         .eq("organization_id", orgId)
@@ -162,7 +162,7 @@ export function SupportBusinessDetailPage() {
     queryKey: ["support-notes", orgId],
     enabled: !!orgId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("support_notes")
         .select("*")
         .eq("organization_id", orgId)
@@ -174,7 +174,7 @@ export function SupportBusinessDetailPage() {
 
   async function toggleAgent() {
     if (!agent) return;
-    const { error } = await insforge.database.from("agents").update({ enabled: !agent.enabled }).eq("organization_id", orgId);
+    const { error } = await supabase.from("agents").update({ enabled: !agent.enabled }).eq("organization_id", orgId);
     if (error) {
       toast.error(error.message);
       return;
@@ -189,7 +189,7 @@ export function SupportBusinessDetailPage() {
   async function suspendOrg() {
     if (!org || !orgId) return;
     setUpdatingStatus(true);
-    const { error } = await insforge.database.from("organizations").update({ status: "suspended" }).eq("id", orgId);
+    const { error } = await supabase.from("organizations").update({ status: "suspended" }).eq("id", orgId);
     setUpdatingStatus(false);
     if (error) {
       toast.error(error.message);
@@ -208,7 +208,7 @@ export function SupportBusinessDetailPage() {
   async function setModuleEnabled(key: ModuleKey, enabled: boolean) {
     if (!org || !orgId) return;
     setSavingModule(key);
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("organizations")
       .update({ disabled_modules: toggleModule(org.disabled_modules, key, enabled) })
       .eq("id", orgId);
@@ -230,7 +230,7 @@ export function SupportBusinessDetailPage() {
     if (!confirmed) return;
 
     setDeleting(true);
-    const { error } = await insforge.database.from("organizations").delete().eq("id", orgId);
+    const { error } = await supabase.from("organizations").delete().eq("id", orgId);
     setDeleting(false);
     if (error) {
       toast.error(error.message);
@@ -273,7 +273,7 @@ export function SupportBusinessDetailPage() {
   async function addNote() {
     if (!noteDraft.trim() || !orgId || !user) return;
     setSavingNote(true);
-    const { error } = await insforge.database.from("support_notes").insert([{ organization_id: orgId, author_user_id: user.id, note: noteDraft.trim() }]);
+    const { error } = await supabase.from("support_notes").insert([{ organization_id: orgId, author_user_id: user.id, note: noteDraft.trim() }]);
     setSavingNote(false);
     if (error) {
       toast.error(error.message);

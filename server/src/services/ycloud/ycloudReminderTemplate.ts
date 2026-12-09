@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { claimSentMessage, normalizeWhatsAppPhone, SEND_TIMEOUT_MS, YCLOUD_API_BASE, type YCloudIntegration } from "./ycloudService.js";
 
@@ -74,7 +74,7 @@ async function createTemplate(integration: YCloudIntegration, wabaId: string): P
 }
 
 async function saveTemplateRecord(integration: YCloudIntegration, record: ReminderTemplateRecord): Promise<void> {
-  const { error } = await insforgeAdmin.database
+  const { error } = await backend.database
     .from("integrations")
     .update({ metadata: { ...integration.metadata, reminder_template: record } })
     .eq("organization_id", integration.organizationId)

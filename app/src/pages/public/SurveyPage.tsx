@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ExternalLink, Star } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,7 +38,7 @@ export function SurveyPage() {
     queryKey: ["public-survey", token],
     retry: false,
     queryFn: async () => {
-      const { data, error } = await insforge.database.rpc("get_public_survey", { p_token: token });
+      const { data, error } = await supabase.rpc("get_public_survey", { p_token: token });
       if (error) throw error;
       const rows = (Array.isArray(data) ? data : data ? [data] : []) as PublicSurvey[];
       return rows[0] ?? null;
@@ -54,7 +54,7 @@ export function SurveyPage() {
     if (!rating) return;
     setSubmitting(true);
     setError(null);
-    const { data, error: rpcError } = await insforge.database.rpc("submit_public_survey", {
+    const { data, error: rpcError } = await supabase.rpc("submit_public_survey", {
       p_token: token,
       p_rating: rating,
       p_comment: comment

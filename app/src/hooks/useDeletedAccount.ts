@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "./useAuth";
 
 /**
  * Si el negocio de este usuario fue eliminado por un admin de soporte
  * (tabla `deleted_user_accounts`, poblada por un trigger cuando se borra
  * una organización desde /soporte — ver migración
- * 20260922090000_tombstone-support-deleted-accounts.sql). InsForge no
+ * 20260922090000_tombstone-support-deleted-accounts.sql). El panel no
  * permite eliminar la cuenta de auth en sí, así que esta es la señal que
  * usa RequireOrganization para no mandar a esta persona de nuevo al wizard
  * de onboarding como si fuera una cuenta nueva.
@@ -18,7 +18,7 @@ export function useDeletedAccount(): { isDeletedAccount: boolean; isLoading: boo
     queryKey: ["deleted-account-self", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await insforge.database.from("deleted_user_accounts").select("user_id").eq("user_id", user!.id).maybeSingle();
+      const { data, error } = await supabase.from("deleted_user_accounts").select("user_id").eq("user_id", user!.id).maybeSingle();
       if (error) throw error;
       return !!data;
     }

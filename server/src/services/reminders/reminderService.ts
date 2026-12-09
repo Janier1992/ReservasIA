@@ -1,7 +1,7 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { es } from "date-fns/locale";
 import { readIntegrationCredentials } from "../integrations/credentialsCheck.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { sendTelegramMessage } from "../telegram/telegramService.js";
 import { sendWhatsAppReminderTemplate } from "../whatsapp/whatsappSender.js";
@@ -21,7 +21,7 @@ interface DueReminderRow {
 }
 
 async function loadTelegramBotToken(organizationId: string): Promise<string | null> {
-  const { data } = await insforgeAdmin.database
+  const { data } = await backend.database
     .from("integrations")
     .select("credentials")
     .eq("organization_id", organizationId)
@@ -104,7 +104,7 @@ async function sendReminder(row: DueReminderRow): Promise<boolean> {
  */
 async function withLinkedChats(rows: DueReminderRow[]): Promise<DueReminderRow[]> {
   if (rows.length === 0) return rows;
-  const { data } = await insforgeAdmin.database
+  const { data } = await backend.database
     .from("reservations")
     .select("id, notify_identity")
     .in(
@@ -125,7 +125,7 @@ async function withLinkedChats(rows: DueReminderRow[]): Promise<DueReminderRow[]
  * "garantizar entrega", igual que cualquier recordatorio best-effort.
  */
 export async function sendDueReservationReminders(): Promise<{ total: number; sent: number }> {
-  const { data, error } = await insforgeAdmin.database.rpc("get_due_reservation_reminders");
+  const { data, error } = await backend.database.rpc("get_due_reservation_reminders");
   if (error) {
     logger.warn({ err: error }, "reservation_reminders_query_failed");
     return { total: 0, sent: 0 };
@@ -138,7 +138,7 @@ export async function sendDueReservationReminders(): Promise<{ total: number; se
   for (const row of rows) {
     const ok = await sendReminder(row);
     if (ok) {
-      await insforgeAdmin.database
+      await backend.database
         .from("reservations")
         .update({ reminder_sent_at: new Date().toISOString() })
         .eq("id", row.reservation_id);

@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 
 /**
@@ -8,7 +8,7 @@ import { logger } from "../../lib/logger.js";
  * negocios que nunca entraron a este esquema de cobro).
  */
 export async function suspendExpiredSubscriptions(): Promise<{ suspended: number }> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("organizations")
     .update({ status: "suspended" })
     .eq("status", "active")

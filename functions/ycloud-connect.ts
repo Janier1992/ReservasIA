@@ -5,13 +5,13 @@
 // YCloud, elige el número de la cuenta y registra en YCloud el webhook que
 // le manda al compute service cada mensaje del cliente y cada mensaje que
 // el negocio escribe desde su app (para pausar al agente).
-import { createAdminClient, createClient } from "npm:@insforge/sdk";
+import { createAdminClient, createUserClient } from "./_shared/backend.ts";
 import { tryDecryptCredentials } from "./_shared/credentialsCrypto.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 const YCLOUD_API_BASE = "https://api.ycloud.com/v2";
@@ -57,12 +57,10 @@ async function ycloud(apiKey: string, path: string, init: RequestInit = {}): Pro
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
@@ -137,7 +135,7 @@ export default async function handler(req: Request): Promise<Response> {
   const number = candidates[0];
   const phoneNumber = normalizePhone(number.phoneNumber!);
 
-  const admin = createAdminClient({ baseUrl, apiKey: Deno.env.get("API_KEY")! });
+  const admin = createAdminClient();
 
   // Un número solo puede atenderlo un negocio: si no, el agente de uno le
   // respondería a los clientes del otro.
@@ -202,9 +200,9 @@ export default async function handler(req: Request): Promise<Response> {
         provider: "ycloud",
         status: "connected",
         // Sin cifrar a propósito (2026-10-30), igual que telegram-connect: el server (Railway) no
-        // lograba descifrar lo que cifraba esta función con la clave de InsForge, y el agente no
+        // lograba descifrar lo que cifraba esta función con la clave de las funciones, y el agente no
         // recibía ni respondía mensajes. El server acepta texto plano (decryptCredentials lo deja
-        // pasar). Volver a cifrar cuando se confirme que Railway lee lo que guarda InsForge.
+        // pasar). Volver a cifrar cuando se confirme que Railway lee lo que guardan las funciones.
         credentials: { api_key: apiKey, webhook_secret: endpoint.secret, webhook_endpoint_id: endpoint.id },
         metadata: {
           phone_number: phoneNumber,

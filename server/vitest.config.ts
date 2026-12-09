@@ -9,7 +9,7 @@ export default defineConfig({
   // o a la misma librería instalada en el monorepo.
   resolve: {
     alias: {
-      "npm:@insforge/sdk": stub("fakeInsforge.ts"),
+      "npm:@supabase/supabase-js@2.119.2": stub("fakeSupabase.ts"),
       "npm:openai": stub("anyModule.ts"),
       "npm:googleapis": stub("anyModule.ts"),
       "npm:date-fns-tz": "date-fns-tz",

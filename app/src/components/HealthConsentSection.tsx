@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ShieldCheck, ShieldOff } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { HEALTH_CONSENT_SOURCE_LABEL } from "@/lib/healthData";
 import type { Customer } from "@/types/domain";
@@ -27,7 +27,7 @@ export function HealthConsentSection({ customer, timezone, onChanged }: Props) {
     if (!window.confirm("¿El paciente autorizó expresamente guardar el motivo de su consulta?")) return;
     setBusy(true);
     const patch = { health_data_consent_at: new Date().toISOString(), health_data_consent_source: "panel" };
-    const { error } = await insforge.database.from("customers").update(patch).eq("id", customer.id);
+    const { error } = await supabase.from("customers").update(patch).eq("id", customer.id);
     setBusy(false);
     if (error) {
       toast.error(error.message);
@@ -47,9 +47,9 @@ export function HealthConsentSection({ customer, timezone, onChanged }: Props) {
     }
     setBusy(true);
     const [reservations, walkIns, customerUpdate] = await Promise.all([
-      insforge.database.from("reservations").update({ special_requests: null }).eq("customer_id", customer.id),
-      insforge.database.from("walk_ins").update({ notes: null }).eq("customer_id", customer.id),
-      insforge.database.from("customers").update({ health_data_consent_at: null, health_data_consent_source: null }).eq("id", customer.id)
+      supabase.from("reservations").update({ special_requests: null }).eq("customer_id", customer.id),
+      supabase.from("walk_ins").update({ notes: null }).eq("customer_id", customer.id),
+      supabase.from("customers").update({ health_data_consent_at: null, health_data_consent_source: null }).eq("id", customer.id)
     ]);
     setBusy(false);
     const error = reservations.error ?? walkIns.error ?? customerUpdate.error;

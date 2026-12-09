@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 
 const RECEIPTS_BUCKET = "payment-receipts";
@@ -19,7 +19,7 @@ export async function uploadPaymentReceipt(
   const path = `${organizationId}/${conversationId}/${Date.now()}.${extension}`;
 
   const blob = new Blob([bytes], { type: mimeType });
-  const { error } = await insforgeAdmin.storage.from(RECEIPTS_BUCKET).upload(path, blob);
+  const { error } = await backend.storage.from(RECEIPTS_BUCKET).upload(path, blob, { contentType: mimeType });
   if (error) {
     logger.error({ organizationId, conversationId, err: error }, "receipt_upload_failed");
     throw new Error(`No se pudo subir el comprobante: ${error.message ?? "error desconocido"}`);

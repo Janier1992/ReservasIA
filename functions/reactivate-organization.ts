@@ -5,14 +5,14 @@
 // día elegido en Colombia, registra una nota de soporte y le avisa al
 // negocio por correo hasta cuándo tiene para pagar. Si no paga, la tarea
 // horaria del server lo vuelve a suspender y le llegan los recordatorios.
-import { createAdminClient, createClient } from "npm:@insforge/sdk";
+import { createAdminClient, createUserClient } from "./_shared/backend.ts";
 import { sendEmail } from "./_shared/mailer.ts";
 import { formatGraceDate, graceDateError, reactivationExpiresAt } from "../app/src/lib/gracePeriod.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 const BRAND_COLOR = "#B4513A";
@@ -64,12 +64,10 @@ function reactivatedEmail(businessName: string, until: string, keepsPaidPeriod: 
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
@@ -91,7 +89,7 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: { code: "VALIDATION_ERROR", message: dateError ?? "organization_id es requerido." } }, 400);
   }
 
-  const admin = createAdminClient({ baseUrl, apiKey: Deno.env.get("API_KEY")! });
+  const admin = createAdminClient();
   const { data: org } = await admin.database
     .from("organizations")
     .select("id, name, status, subscription_expires_at")
@@ -135,7 +133,6 @@ export default async function handler(req: Request): Promise<Response> {
   if (email) {
     const appUrl = (Deno.env.get("APP_URL") ?? "").replace(/\/+$/, "");
     emailSent = await sendEmail(
-      admin,
       { to: email, ...reactivatedEmail((profile?.name as string | null)?.trim() || org.name, until, keepsPaidPeriod, appUrl.startsWith("https://") ? appUrl : "") },
       "reactivate_organization_email_failed"
     );

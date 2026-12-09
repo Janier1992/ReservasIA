@@ -3,13 +3,13 @@
 // además reactiva el negocio (si estaba suspendido) y extiende su
 // vencimiento — todo en un solo paso ("sin pausas", como pidió el
 // usuario), y avisa al negocio por correo.
-import { createAdminClient, createClient } from "npm:@insforge/sdk";
+import { createAdminClient, createUserClient } from "./_shared/backend.ts";
 import { sendEmail } from "./_shared/mailer.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 function jsonResponse(body: unknown, status: number) {
@@ -25,12 +25,10 @@ const ALLOWED_MONTHS = new Set([1, 12]);
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
@@ -57,7 +55,7 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: { code: "VALIDATION_ERROR", message: "months debe ser 1 o 12." } }, 400);
   }
 
-  const admin = createAdminClient({ baseUrl, apiKey: Deno.env.get("API_KEY")! });
+  const admin = createAdminClient();
 
   const { data: payment } = await admin.database.from("subscription_payments").select("*").eq("id", paymentId).maybeSingle();
   if (!payment) return jsonResponse({ error: { code: "VALIDATION_ERROR", message: "El pago no existe." } }, 404);
@@ -116,7 +114,7 @@ export default async function handler(req: Request): Promise<Response> {
              <p>Gracias por confiar en nosotros.</p>`
           : `<p>Hola, revisamos el comprobante de pago que enviaste para <strong>${profile?.name ?? "tu negocio"}</strong> y no pudimos confirmarlo.</p>
              <p>Por favor contactanos respondiendo este correo para resolverlo.</p>`;
-      await sendEmail(admin, {
+      await sendEmail({
         to: ownerEmail,
         subject: action === "confirm" ? "Pago confirmado — ReservasIA" : "No pudimos confirmar tu pago — ReservasIA",
         html

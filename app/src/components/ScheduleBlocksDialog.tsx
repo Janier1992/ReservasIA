@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,7 +47,7 @@ export function ScheduleBlocksDialog({ open, onOpenChange, organizationId, timez
     queryKey,
     enabled: open,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("schedule_blocks")
         .select("*, resources(name)")
         .eq("organization_id", organizationId)
@@ -68,7 +68,7 @@ export function ScheduleBlocksDialog({ open, onOpenChange, organizationId, timez
     }
     const resourceId = target === WHOLE_BUSINESS ? null : target;
     setSaving(true);
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("schedule_blocks")
       .insert([{ organization_id: organizationId, resource_id: resourceId, ...range, reason: reason.trim() || null }]);
     setSaving(false);
@@ -90,7 +90,7 @@ export function ScheduleBlocksDialog({ open, onOpenChange, organizationId, timez
   }
 
   async function remove(block: ScheduleBlock) {
-    const { error } = await insforge.database.from("schedule_blocks").delete().eq("id", block.id);
+    const { error } = await supabase.from("schedule_blocks").delete().eq("id", block.id);
     if (error) {
       toast.error(error.message);
       return;

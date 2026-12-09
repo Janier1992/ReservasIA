@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useCurrentBusinessTheme } from "@/hooks/useBusinessTheme";
 import { Button } from "@/components/ui/button";
@@ -85,7 +85,7 @@ export function PlansPage() {
     queryKey: catalogKey,
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("package_plans")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -99,7 +99,7 @@ export function PlansPage() {
     queryKey: ["plans-services", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("services")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -115,7 +115,7 @@ export function PlansPage() {
     queryKey: soldKey,
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      let query = insforge.database
+      let query = supabase
         .from("customer_plans")
         .select("*, customers(name, phone)")
         .eq("organization_id", currentOrganizationId)
@@ -166,8 +166,8 @@ export function PlansPage() {
     };
     setSaving(true);
     const { error } = form.id
-      ? await insforge.database.from("package_plans").update(row).eq("id", form.id)
-      : await insforge.database.from("package_plans").insert([row]);
+      ? await supabase.from("package_plans").update(row).eq("id", form.id)
+      : await supabase.from("package_plans").insert([row]);
     setSaving(false);
     if (error) {
       toast.error(error.message ?? "No se pudo guardar el plan.");
@@ -180,7 +180,7 @@ export function PlansPage() {
 
   async function remove(plan: PackagePlan) {
     if (!window.confirm(`¿Eliminar "${plan.name}" del catálogo? Los planes ya vendidos se conservan.`)) return;
-    const { error } = await insforge.database.from("package_plans").delete().eq("id", plan.id);
+    const { error } = await supabase.from("package_plans").delete().eq("id", plan.id);
     if (error) {
       toast.error(error.message);
       return;
