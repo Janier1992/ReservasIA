@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 process.env.APP_URL = "https://reservas.test";
 process.env.BILLING_EMAIL = "facturacion@test.local";
@@ -7,10 +7,10 @@ process.env.BILLING_EMAIL = "facturacion@test.local";
 const sendEmailMock = vi.fn(async () => ({ ok: true, provider: "brevo" }));
 vi.mock("../src/lib/mailer.js", () => ({ sendEmail: (...args: unknown[]) => sendEmailMock(...(args as [])) }));
 
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -70,7 +70,7 @@ describe("envío de recordatorios", () => {
   beforeEach(() => vi.clearAllMocks());
 
   function mockDb(claimed: boolean, email: string | null = "dueno@test.local") {
-    insforgeMockInstance = createInsforgeMock(
+    backendMockInstance = createBackendMock(
       {
         organizations: { data: [org({ subscription_expires_at: inHours(20) })], error: null },
         business_profiles: { data: { name: "Barbería A", email }, error: null }
@@ -82,7 +82,7 @@ describe("envío de recordatorios", () => {
   it("manda el aviso una vez, registrándolo antes de enviar", async () => {
     mockDb(true);
     expect(await sendSubscriptionReminders(NOW)).toEqual({ sent: 1 });
-    expect(insforgeMockInstance.database.rpc).toHaveBeenCalledWith("claim_subscription_reminder", {
+    expect(backendMockInstance.database.rpc).toHaveBeenCalledWith("claim_subscription_reminder", {
       p_organization_id: "org-1",
       p_kind: "expiring_1d",
       p_period_end: inHours(20)
@@ -101,6 +101,6 @@ describe("envío de recordatorios", () => {
   it("sin correo en el perfil no registra ni envía nada", async () => {
     mockDb(true, null);
     expect(await sendSubscriptionReminders(NOW)).toEqual({ sent: 0 });
-    expect(insforgeMockInstance.database.rpc).not.toHaveBeenCalled();
+    expect(backendMockInstance.database.rpc).not.toHaveBeenCalled();
   });
 });

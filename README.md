@@ -19,7 +19,7 @@ interfaz es responsiva.
 - [Estructura del repositorio](#estructura-del-repositorio)
 - [Requisitos](#requisitos)
 - [Instalación](#instalación)
-- [Configurar InsForge (base de datos + auth)](#configurar-insforge-base-de-datos--auth)
+- [Configurar Supabase (base de datos + auth)](#configurar-supabase-base-de-datos--auth)
 - [Configurar OpenAI (agente de IA)](#configurar-openai-agente-de-ia)
 - [Configurar Telegram (canal recomendado, gratis)](#configurar-telegram-canal-recomendado-gratis)
 - [Configurar WhatsApp Business (YCloud)](#configurar-whatsapp-business-ycloud)
@@ -148,7 +148,7 @@ se refresca sola para que varias personas del equipo atiendan la misma fila.
 usa su reserva original. En restaurantes se registra el número de personas. El botón "Dictar" usa el reconocimiento
 de voz del navegador y la Edge Function `voice-intake` (Gemini) para llenar nombre, teléfono, servicio, personas y
 notas; si entendió el nombre, registra la llegada sola a los 3 segundos (se puede cancelar o corregir). Requiere el
-secreto `GEMINI_API_KEY` en InsForge (opcional `GEMINI_MODEL`, por defecto `gemini-2.5-flash`); sin él, el botón avisa
+secreto `GEMINI_API_KEY` de las Edge Functions de Supabase (opcional `GEMINI_MODEL`, por defecto `gemini-2.5-flash`); sin él, el botón avisa
 que el dictado no está activado.
 
 **Tablero de tarjetas y modo pantalla.** La fila se ve como un tablero: indicadores grandes (en atención, en espera,
@@ -276,8 +276,9 @@ El motivo de consulta es un dato sensible (Ley 1581): solo se guarda con **autor
 User → Organization → Business Profile → Agent → Channels → Customers → Conversations → Messages → Reservations → Integrations
 ```
 
-Backend: **[InsForge](https://insforge.dev)** (PostgreSQL + Auth + Data API, gestionado con `@insforge/cli` y
-`@insforge/sdk`).
+Backend: **[Supabase](https://supabase.com)** (PostgreSQL + Auth + Storage + Realtime + Edge Functions, con
+`@supabase/supabase-js`). Hasta diciembre de 2026 fue InsForge; la base se importó tal cual (mismos usuarios,
+contraseñas e ids).
 
 - **Multi-tenant desde el modelo de datos**: todo dato relevante cuelga de `organization_id`, y el aislamiento se
   garantiza con **Row Level Security** de PostgreSQL.
@@ -292,17 +293,11 @@ Backend: **[InsForge](https://insforge.dev)** (PostgreSQL + Auth + Data API, ges
 
 ### Por qué hay tres lugares donde vive "backend"
 
-El SDK de browser de InsForge (`@insforge/sdk`, cliente `createClient`) mantiene el access token del usuario
-**encapsulado en memoria, sin getter público**. Esto significa que el frontend **no puede** adjuntar
-`Authorization: Bearer <token>` a un servidor propio externo — sólo puede adjuntarlo automáticamente cuando llama a
-`insforge.functions.invoke()` (Edge Functions de InsForge). Esa restricción de la plataforma determinó la
-arquitectura:
-
 | Dónde | Qué vive ahí | Por qué |
 |---|---|---|
-| **Postgres (migraciones)** | Tablas, RLS, triggers, RPCs (`book_reservation`, `create_organization_with_owner`, `accept_organization_invite`, etc.) | El frontend llama estas RPCs directamente vía `insforge.database.rpc()` — el SDK adjunta el token automáticamente porque es una llamada al propio backend de InsForge. |
-| **`functions/` (Edge Functions, Deno, desplegadas con `@insforge/cli functions deploy`)** | Las 15 de `functions/`: conectar/desconectar canales (`telegram-*`, `ycloud-*`) y Google, `agent-preview`, `conversations-reply`, `voice-intake`, recibos y pagos de suscripción | Lógica privilegiada que el **frontend** dispara (necesita el token del usuario + una API key admin para tocar `integrations.credentials`, bloqueada por columna para `authenticated`). |
-| **`server/` (compute service, Node/Express persistente)** | Webhooks de WhatsApp (YCloud), callback de Google OAuth, el long-polling de cada bot de Telegram conectado, el loop de tool-calling del agente | YCloud y Google llaman directo (no el frontend vía SDK); Telegram no llama a nadie (long-polling saliente), pero igual necesita un proceso persistente corriendo. El agente necesita poder seguir procesando en background — algo que una función serverless de vida corta no garantiza. |
+| **Postgres** | Tablas, RLS, triggers, RPCs (`book_reservation`, `create_organization_with_owner`, `accept_organization_invite`, etc.) | El frontend lee y llama estas RPCs directamente con `supabase.from()` / `supabase.rpc()`, con el token del usuario: RLS decide qué ve cada uno. |
+| **`functions/` (Edge Functions de Supabase, Deno)** | Las 17 de `functions/`: conectar/desconectar canales (`telegram-*`, `ycloud-*`) y Google, `agent-preview`, `conversations-reply`, `voice-intake`, recibos y pagos de suscripción, correo de invitación al equipo | Lógica privilegiada que el **frontend** dispara con `supabase.functions.invoke()`: valida el token del usuario y usa la clave service_role para lo que RLS no deja (por ejemplo `integrations.credentials`, bloqueada por columna para `authenticated`). |
+| **`server/` (compute service, Node/Express persistente)** | Webhooks de WhatsApp (YCloud), callback de Google OAuth, el long-polling de cada bot de Telegram conectado, el loop de tool-calling del agente | YCloud y Google llaman directo (no el frontend); Telegram no llama a nadie (long-polling saliente), pero igual necesita un proceso persistente corriendo. El agente necesita poder seguir procesando en background — algo que una función serverless de vida corta no garantiza. |
 
 **Importante para el despliegue**: por esto mismo, `app/` (el frontend) sí se puede desplegar en una plataforma
 serverless/estática como Vercel, pero `server/` (el compute service) necesita un host que mantenga un proceso Node
@@ -314,8 +309,8 @@ necesita estar escuchando todo el tiempo, no solo responder a requests puntuales
 - **Frontend** (`app/`): React 18 + TypeScript + Vite + Tailwind CSS + TanStack Query + React Hook Form + Zod +
   Radix UI + `vite-plugin-pwa`.
 - **Compute service** (`server/`): Node + Express + TypeScript, OpenAI SDK (tool-calling), `googleapis`; WhatsApp por la API de YCloud.
-- **Edge Functions** (`functions/`): Deno, desplegadas a InsForge.
-- **Base de datos**: PostgreSQL vía InsForge, con RLS, triggers y RPCs en `migrations/`.
+- **Edge Functions** (`functions/`): Deno, desplegadas en Supabase.
+- **Base de datos**: PostgreSQL de Supabase, con RLS, triggers y RPCs (historia en `migrations/`, cambios nuevos en `supabase/migrations/`).
 
 ---
 
@@ -339,7 +334,7 @@ crm-clients-wpp/
 │       │   ├── layout/            # DashboardLayout (sidebar/drawer responsivo)
 │       │   └── AcceptInvites.tsx, RequireAuth.tsx, RequireOrganization.tsx
 │       ├── hooks/                # useAuth, useOrganization, usePendingInvites
-│       └── lib/                  # insforgeClient, functionsClient, queryClient, currency
+│       └── lib/                  # supabaseClient, functionsClient, queryClient, currency
 ├── server/                       # Compute service: Node + Express + TS
 │   ├── src/
 │   │   ├── routes/               # webhooks (YCloud, Telegram), integrations (Google callback), public, health
@@ -355,13 +350,15 @@ crm-clients-wpp/
 │   │   │   └── telegram/         # long-polling multi-tenant (telegramPollingManager)
 │   │   ├── middleware/           # rateLimit, errorHandler
 │   │   ├── config/env.ts         # Validación de variables de entorno
-│   │   └── lib/                  # insforge (admin client), openai, logger
+│   │   └── lib/                  # backend (cliente service_role de Supabase), openai, logger
 │   └── tests/                    # vitest: servicios del server y permisos de las Edge Functions (tests/functions)
-├── functions/                    # Edge Functions (Deno), invocadas por el frontend vía insforge.functions.invoke()
-├── migrations/                   # Esquema completo + RLS + RPCs, en orden (npx @insforge/cli db migrations up)
+├── functions/                    # Edge Functions (Deno), invocadas por el frontend vía supabase.functions.invoke()
+├── migrations/                   # Historia del esquema en la época de InsForge (ya incluida en la base de Supabase)
+├── supabase/migrations/          # Cambios nuevos del esquema en Supabase (scripts/deploy-migrations.sh)
 ├── db-tests/                     # Test de aislamiento multi-tenant (SQL plano, correr con psql)
 ├── scripts/
-│   ├── deploy-functions.mjs      # Deploya todas las Edge Functions de una sola vez
+│   ├── deploy-functions.mjs      # Publica las Edge Functions en Supabase (todas o las indicadas)
+│   ├── deploy-migrations.sh      # Aplica las migraciones pendientes de supabase/migrations/
 │   ├── function-bundle.mjs       # Empaqueta en un archivo las funciones que importan código del repo
 │   └── changed-functions.mjs     # Qué funciones publicar según los archivos que cambiaron en un push
 └── .env.example
@@ -372,7 +369,7 @@ crm-clients-wpp/
 ## Requisitos
 
 - Node.js ≥ 20 y npm ≥ 10
-- Una cuenta de [InsForge](https://insforge.dev)
+- Un proyecto de [Supabase](https://supabase.com)
 - Una API key de [OpenAI](https://platform.openai.com) (o cualquier endpoint compatible, ej. OpenRouter, para desarrollo)
 - Un bot de Telegram gratis vía [@BotFather](https://t.me/BotFather) (canal recomendado)
 - Opcional: una cuenta de [YCloud](https://www.ycloud.com) con el número de WhatsApp Business del negocio
@@ -387,28 +384,32 @@ cp .env.example .env
 
 ---
 
-## Configurar InsForge (base de datos + auth)
+## Configurar Supabase (base de datos + auth)
 
-InsForge es un servicio en la nube: todo se gestiona con `npx @insforge/cli`.
+La base de producción se importó desde InsForge (esquema, datos y usuarios con sus contraseñas). Los cambios nuevos
+del esquema van en `supabase/migrations/` y se aplican con:
 
 ```bash
-# 1. Autenticarse (abre el navegador)
-npx @insforge/cli login
-
-# 2. Crear un proyecto nuevo (o `link` si ya tenés uno)
-npx @insforge/cli create
-
-# 3. Aplicar todas las migraciones del esquema, en orden
-npx @insforge/cli db migrations up --all
-
-# 4. Obtener las credenciales para tu .env
-npx @insforge/cli secrets get ANON_KEY
+SUPABASE_DB_URL='postgresql://...' scripts/deploy-migrations.sh           # muestra las pendientes
+SUPABASE_DB_URL='postgresql://...' scripts/deploy-migrations.sh --apply   # las aplica
 ```
 
-Completá en `.env`:
-- `VITE_INSFORGE_URL` / `INSFORGE_URL`: la URL de tu proyecto InsForge.
-- `VITE_INSFORGE_ANON_KEY`: la `ANON_KEY` obtenida arriba.
-- `INSFORGE_API_KEY`: una API key admin (Project Settings → API Keys en el dashboard de InsForge).
+o sin terminal con el workflow **Deploy database migrations** (secreto `SUPABASE_DB_URL`: la cadena *Session pooler*
+de **Connect** en el dashboard; la conexión directa es solo IPv6 y los runners de GitHub no la alcanzan). El historial
+queda en `supabase_migrations.schema_migrations`, la misma tabla que usa `supabase db push`.
+
+Completá en `.env` (Project Settings → API):
+- `VITE_SUPABASE_URL` / `SUPABASE_URL`: la URL del proyecto.
+- `VITE_SUPABASE_ANON_KEY`: la clave `anon` (pública).
+- `SUPABASE_SERVICE_ROLE_KEY`: la clave `service_role` (solo en el servidor, nunca en el frontend).
+
+En **Authentication** del dashboard:
+- **URL Configuration**: *Site URL* = la URL del panel, y en *Redirect URLs* `https://<tu-dominio>/**`.
+- **Email Templates**: las plantillas *Confirm signup*, *Magic Link* y *Reset Password* tienen que incluir el código
+  `{{ .Token }}`: el panel pide escribir el código (registro, ingreso sin contraseña y recuperación).
+- **Providers → Google**, si se ofrece "Continuar con Google" (el botón aparece solo si está habilitado).
+- Para más de unos pocos correos por hora, configurá un SMTP propio (por ejemplo el de Brevo) en **SMTP Settings**:
+  el envío incluido de Supabase es solo para pruebas.
 
 ### Ubicación del negocio
 
@@ -421,11 +422,10 @@ llegar" y el correo de confirmación, "Ver ubicación en el mapa". Las indicacio
 
 ### Recuperar contraseña
 
-La pantalla `/forgot-password` funciona con los dos métodos de recuperación de InsForge (Authentication en el
-dashboard): con **código**, la persona lo escribe en la misma pantalla; con **enlace**, el correo lleva a
-`/reset-password`, donde elige la contraseña nueva. Para el enlace, agregá `https://<tu-dominio>/reset-password` a
-las URLs de redirección permitidas de InsForge. El correo lo manda InsForge: si no llega, revisá ahí los envíos y el
-límite de correos del plan (los correos de reservas usan el mismo servicio). Se puede reenviar cada 60 segundos.
+En `/forgot-password` la persona recibe un código por correo y lo escribe en la misma pantalla junto con la
+contraseña nueva. Si la plantilla también trae el enlace, este lleva a `/reset-password`, donde elige la contraseña
+con la sesión de recuperación que deja Supabase. El correo lo manda Supabase Auth: si no llega, revisá **Authentication
+→ Logs** y el SMTP configurado. Se puede reenviar cada 60 segundos.
 
 ### Datos demo
 
@@ -437,39 +437,33 @@ archivo de seed) para convertirte en owner de una de ellas.
 ### Desplegar las Edge Functions
 
 ```bash
-node scripts/deploy-functions.mjs
+SUPABASE_ACCESS_TOKEN=... SUPABASE_PROJECT_REF=... node scripts/deploy-functions.mjs [slug ...]
 ```
 
-o una por una:
-
-```bash
-npx @insforge/cli functions deploy <slug> --file functions/<slug>.ts
-```
-
-InsForge recibe un solo archivo por función. Las que importan código del repo (`agent-preview`, que usa las
-instrucciones del agente real de `server/src/services/agent/systemPrompt.ts`, y las que usan `functions/_shared/`,
-como el cifrado de credenciales) se empaquetan antes con esbuild (`scripts/function-bundle.mjs`) en los dos scripts
-de despliegue; no las publiques con el comando de una por una. `functions/_shared/` es código compartido, no una
-función.
+Sin slugs publica todas. Cada función se empaqueta en un solo archivo con esbuild (`scripts/function-bundle.mjs`,
+incluye `functions/_shared/` y, en `agent-preview`, las instrucciones del agente de `server/src`) y se publica con la
+CLI de Supabase (`--no-verify-jwt`: cada función valida el token del usuario por su cuenta). `functions/_shared/` es
+código compartido, no una función. `SUPABASE_ACCESS_TOKEN` es un token personal (Account → Access Tokens) y
+`SUPABASE_PROJECT_REF` el id del proyecto (el de su URL).
 
 Sin terminal: el workflow de GitHub Actions **Deploy Edge Functions** publica en cada push a `main` solo las
 funciones afectadas por lo que cambió en todo el push (aunque traiga varios commits): `scripts/changed-functions.mjs`
 mira de qué archivos depende cada función (su propio `.ts`, `functions/_shared/` o código del server que importa).
 También se puede correr a mano (Actions → Deploy Edge Functions → Run workflow, con los nombres separados
-por espacio o vacío para todas). Usa los secretos del repositorio `INSFORGE_URL` e `INSFORGE_API_KEY` (los mismos
-valores que el compute service en Railway) y llama a la API de InsForge con `scripts/deploy-functions-api.mjs`.
+por espacio o vacío para todas). Usa los secretos del repositorio `SUPABASE_ACCESS_TOKEN` y `SUPABASE_PROJECT_REF`.
 
-Cada función necesita estos secretos en InsForge (`npx @insforge/cli secrets add <KEY> <VALUE>`): `INSFORGE_BASE_URL`
-y `API_KEY` (reservados, ya provistos por InsForge), más `OPENAI_API_KEY`, `OPENAI_MODEL`, `GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `OAUTH_STATE_SECRET` e `INTEGRATIONS_ENCRYPTION_KEY` (estos dos
-últimos con el mismo valor que en el `.env` del compute service).
+Supabase les da solas `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`. El resto va en **Edge
+Functions → Secrets**: `OPENAI_API_KEY`, `OPENAI_MODEL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`GOOGLE_REDIRECT_URI`, `OAUTH_STATE_SECRET` e `INTEGRATIONS_ENCRYPTION_KEY` (estos dos últimos con el mismo valor que
+en el compute service), `APP_URL`, `SERVER_PUBLIC_URL`, `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`,
+`GEMINI_API_KEY` y los de Wompi.
 
 ---
 
 ## Configurar OpenAI (agente de IA)
 
 1. Generá una API key en [platform.openai.com](https://platform.openai.com/api-keys).
-2. Completá `OPENAI_API_KEY` en `.env` **y** como secreto de InsForge (lo usan tanto `server/` como `agent-preview`).
+2. Completá `OPENAI_API_KEY` en `.env` **y** como secreto de las Edge Functions (lo usan tanto `server/` como `agent-preview`).
 3. `OPENAI_MODEL` controla el modelo usado por el agente desde un único lugar.
 4. `OPENAI_BASE_URL` es opcional: permite apuntar a un endpoint compatible (ej. OpenRouter) para desarrollo sin
    costo de OpenAI directo.
@@ -513,7 +507,7 @@ la sección 23 del manual de usuario (`docs/manual/Manual-de-usuario-ReservasIA-
    `https://<compute-service>/api/webhooks/ycloud/<organization_id>` con su propio secreto.
 3. El compute service verifica la firma `YCloud-Signature` de cada evento (HMAC-SHA256, 5 minutos de tolerancia),
    responde al cliente con el agente y pausa al agente 30 minutos cuando el negocio escribe desde la app.
-4. La dirección pública del compute service sale de `SERVER_PUBLIC_URL` (secreto de las Edge Functions en InsForge)
+4. La dirección pública del compute service sale de `SERVER_PUBLIC_URL` (secreto de las Edge Functions en Supabase)
    o, si no está, de `VITE_API_URL` del frontend.
 5. **Recordatorios**: Meta solo deja escribirle primero al cliente con una plantilla aprobada. La primera vez que
    hay un recordatorio por mandar, el compute service crea en la cuenta de YCloud del negocio la plantilla de
@@ -545,7 +539,7 @@ invitación por correo — si acepta, le queda guardado en su propio calendario.
    de Google Cloud) y en **Branding → Authorized domains** alcanza con ese. Si cambia el dominio del compute
    service, hay que actualizar el destino del reenvío en `app/vercel.json`.
 5. Completá `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `GOOGLE_REDIRECT_URI` en `.env` **y** como secretos de
-   InsForge.
+   las Edge Functions de Supabase.
 6. Desde `/dashboard/integrations`, cada organización conecta su **propia** cuenta de Google (tokens guardados por
    `organization_id`, nunca en una fila global).
 
@@ -587,7 +581,7 @@ Compute service (Railway)  ◀── POST /api/webhooks/wompi (evento firmado) �
 1. Crear la cuenta de comercio en [comercios.wompi.co](https://comercios.wompi.co) con los datos de la S.A.S. Empezar en
    **modo de pruebas** (llaves `pub_test_…`).
 2. En Wompi → **Desarrolladores**:
-   - **Llave pública** y **secreto de integridad** → secretos de **InsForge**: `WOMPI_PUBLIC_KEY`, `WOMPI_INTEGRITY_SECRET`
+   - **Llave pública** y **secreto de integridad** → secretos de las **Edge Functions de Supabase**: `WOMPI_PUBLIC_KEY`, `WOMPI_INTEGRITY_SECRET`
      y `APP_URL` (`https://reservas-ia-app.vercel.app`, para volver al panel después de pagar).
    - **Secreto de eventos** → variable de **Railway**: `WOMPI_EVENTS_SECRET`.
    - **Correo de facturación** → variable de **Railway**: `BILLING_EMAIL` (si falta se usa `ALERT_EMAIL`).
@@ -618,9 +612,9 @@ de Wompi) y reintentos si el cobro falla.
 ## Configurar el envío de correos (Brevo)
 
 Las confirmaciones de reserva (crear, reprogramar, cancelar), las alertas a `ALERT_EMAIL` y los avisos de pago de
-suscripción salen por **Brevo** cuando está configurado (`server/src/lib/mailer.ts` y
-`functions/_shared/mailer.ts`). Sin Brevo se intenta con `insforge.emails.send`, que en el plan gratis de InsForge
-no envía correos propios. Se usa la API web (HTTPS) y no SMTP porque Railway bloquea SMTP en sus planes básicos.
+suscripción y las invitaciones al equipo salen por **Brevo** (`server/src/lib/mailer.ts` y
+`functions/_shared/mailer.ts`). Sin Brevo no se envía ningún correo de la app (Supabase solo manda los de Auth:
+códigos de registro, ingreso y recuperación). Se usa la API web (HTTPS) y no SMTP porque Railway bloquea SMTP en sus planes básicos.
 
 1. Crear la cuenta gratis en [brevo.com](https://www.brevo.com) (300 correos por día).
 2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: el correo que verá el cliente como remitente
@@ -628,7 +622,7 @@ no envía correos propios. Se usa la API web (HTTPS) y no SMTP porque Railway bl
 3. **SMTP & API → API Keys → Generate a new API key**.
 4. En **Railway** (server): `BREVO_API_KEY`, `MAIL_FROM_EMAIL` (el remitente verificado) y, opcional,
    `MAIL_FROM_NAME`.
-5. En **InsForge → Secrets**, las mismas tres, para las Edge Functions de pagos de suscripción.
+5. En **Supabase → Edge Functions → Secrets**, las mismas tres, para las funciones de pagos e invitaciones.
 
 Cada envío deja en el log `reservation_email_sent` o `reservation_email_failed` con el proveedor y el motivo
 (sin el correo del cliente). Con un Gmail como remitente, algunos correos pueden caer en spam; con dominio propio
@@ -657,7 +651,7 @@ La app es instalable como Progressive Web App:
 - **Service worker propio** (`app/src/sw.ts`, modo `injectManifest` de `vite-plugin-pwa`): precachea el shell de la
   app (HTML/JS/CSS/íconos) para que abra instantáneo, y además escucha los eventos `push`/`notificationclick` (ver
   [Notificaciones push](#notificaciones-push)). Los datos del negocio (reservas, conversaciones) siempre se piden
-  en vivo a InsForge, nunca se sirven desde caché.
+  en vivo a Supabase, nunca se sirven desde caché.
 - **Actualizaciones**: cuando se publica una versión nueva, el usuario ve un aviso ("Hay una nueva versión
   disponible") con un botón para actualizar al toque.
 - **Botón "Instalar app"** propio (visible en la pantalla de login, `app/src/components/InstallAppButton.tsx`): en
@@ -706,7 +700,7 @@ npx web-push generate-vapid-keys
 Completá con el par que te devuelva:
 - `.env`: `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (compute service) + `VITE_VAPID_PUBLIC_KEY` (frontend, **mismo
   valor** que `VAPID_PUBLIC_KEY`).
-- Como secretos de InsForge sólo hace falta si algún día una Edge Function necesita mandar push directamente; hoy
+- Como secretos de las Edge Functions sólo hace falta si algún día una Edge Function necesita mandar push directamente; hoy
   sólo los usa el compute service, así que alcanza con el `.env` de `server/` en el host donde lo despliegues.
 
 Sin estas variables, la funcionalidad queda deshabilitada automáticamente (el botón de Configuración explica que el
@@ -724,7 +718,7 @@ Levanta en paralelo:
 - Compute service en `http://localhost:3011` (webhooks de WhatsApp, callback de Google, poller de Telegram)
 - Frontend en `http://localhost:5173`
 
-Las Edge Functions no tienen modo "dev local": se prueban desplegándolas a InsForge e invocándolas desde la app.
+Las Edge Functions no tienen modo "dev local": se prueban desplegándolas en un proyecto de Supabase (o con `supabase functions serve`) e invocándolas desde la app.
 
 ## Tests
 
@@ -732,20 +726,21 @@ Las Edge Functions no tienen modo "dev local": se prueban desplegándolas a InsF
 npm test
 ```
 
-- **`server`** (vitest, con InsForge simulado, sin proyecto real): motor de disponibilidad, agente y sus
+- **`server`** (vitest, con Supabase simulado, sin proyecto real): motor de disponibilidad, agente y sus
   herramientas, canales (Telegram, YCloud), reservas y avisos, página pública, y en `server/tests/functions` los
-  **permisos de las 16 Edge Functions** (sin sesión, de otro negocio, staff donde solo puede dueño/admin).
+  **permisos de las Edge Functions** (sin sesión, de otro negocio, staff donde solo puede dueño/admin).
 - **`app`** (vitest): lógica del frontend y cabeceras de seguridad de `vercel.json`.
 
 ### Prueba de punta a punta (navegador real)
 
 ```bash
-VITE_API_URL=https://api.e2e.test VITE_INSFORGE_URL=https://insforge.e2e.test VITE_INSFORGE_ANON_KEY=e2e \
+VITE_API_URL=https://api.e2e.test VITE_SUPABASE_URL=https://supabase.e2e.test VITE_SUPABASE_ANON_KEY=e2e \
   npm run build -w app && npm run e2e -w app
 ```
 
-Playwright corre la app compilada en Chromium con el servidor y InsForge simulados (`app/e2e/fixtures.ts`):
-reserva en la página pública (con la casilla de autorización), pedido por QR e inicio de sesión. La primera vez:
+Playwright corre la app compilada en Chromium con el servidor y Supabase simulados (`app/e2e/fixtures.ts`):
+reserva en la página pública (con la casilla de autorización), pedido por QR, inicio de sesión y recuperación de
+contraseña. La primera vez:
 `npx playwright install chromium` dentro de `app/`.
 
 ### Tests de base de datos (migraciones + RLS)
@@ -754,8 +749,9 @@ reserva en la página pública (con la casilla de autorización), pedido por QR 
 PGHOST=localhost PGUSER=postgres PGPASSWORD=postgres PGDATABASE=postgres scripts/test-db.sh
 ```
 
-Sobre un Postgres **vacío** (nunca un proyecto InsForge real: crea roles, esquemas y datos), aplica
-`db-tests/insforge-stub.sql` (roles, `auth.uid()`, `auth.users`, storage), todas las migraciones en orden, y corre:
+Sobre un Postgres **vacío** (nunca un proyecto real: crea roles, esquemas y datos), aplica
+`db-tests/insforge-stub.sql` (roles, `auth.uid()`, `auth.users`, storage), todas las migraciones históricas de
+`migrations/` en orden, y corre (las de `supabase/migrations/` se prueban contra una copia de la base de Supabase):
 
 - `db-tests/tenant-isolation.sql`: un owner/staff de una organización no puede leer, insertar, actualizar ni
   borrar datos de otra; staff no ve integraciones ni puede eliminar la organización; el `EXCLUDE` constraint
@@ -790,20 +786,20 @@ Localmente: `OPENAI_API_KEY=... OPENAI_BASE_URL=https://openrouter.ai/api/v1 npm
 npm run build
 ```
 
-- **Frontend** (`app/`): build estático — se puede desplegar en Vercel, Netlify, cualquier CDN, o
-  `npx @insforge/cli deployments deploy app`. Sólo necesita las variables `VITE_*`.
+- **Frontend** (`app/`): build estático — se puede desplegar en Vercel, Netlify o cualquier CDN. Sólo necesita las
+  variables `VITE_*`.
 - **Compute service** (`server/`): necesita un host que mantenga un proceso Node siempre encendido — **no sirve
   Vercel** para esta parte (tareas programadas y, en modo `polling`, el poller de Telegram). Alternativas con nivel
-  gratuito: Railway, Render, Fly.io; o `npx @insforge/cli compute deploy`; o un VPS con PM2.
+  gratuito: Railway, Render, Fly.io; o un VPS con PM2.
 - **Docker / VPS con Dokploy**: `deploy/server.Dockerfile` y `deploy/app.Dockerfile` (los dos se construyen desde la raíz del
   repo; el panel se sirve con nginx con las mismas reglas y cabeceras de `app/vercel.json`). Paso a paso, variables
   y el día del cambio en [`docs/deploy-dokploy.md`](docs/deploy-dokploy.md).
 - **Escalar a varias instancias**: las tareas programadas (recordatorios, encuestas, avisos de "listo",
   vencimientos, limpieza, registro de webhooks, avisos de lo hecho en el panel) toman un turno en la base (`acquire_scheduler_lease`) y cada vuelta
   corre en una sola instancia. Con `TELEGRAM_MODE=webhook` el server se puede replicar sin duplicar nada.
-- **Edge Functions**: `npx @insforge/cli functions deploy <slug> --file functions/<slug>.ts` por cada una, o
-  `node scripts/deploy-functions.mjs` para todas.
-- **Base de datos**: aplicar migraciones nuevas con `npx @insforge/cli db migrations up --all`, o sin terminal desde
+- **Edge Functions**: `node scripts/deploy-functions.mjs [slug ...]` (ver
+  [Desplegar las Edge Functions](#desplegar-las-edge-functions)).
+- **Base de datos**: aplicar migraciones nuevas con `scripts/deploy-migrations.sh --apply`, o sin terminal desde
   GitHub: Actions → **Deploy database migrations** → Run workflow (sin marcar "aplicar" solo muestra las pendientes).
 - Activar HTTPS en el dominio del compute service (requerido por los webhooks de YCloud y por el redirect URI de Google OAuth).
 - Configurar todas las variables de `.env.example` como variables de entorno del proveedor elegido.
@@ -812,7 +808,7 @@ npm run build
 
 ## Checklist de arquitectura
 
-- [x] PostgreSQL (InsForge) como única fuente de verdad.
+- [x] PostgreSQL (Supabase) como única fuente de verdad.
 - [x] Multi-tenant con `organizations` + `organization_members` + roles `owner/admin/staff`.
 - [x] RLS activo en todas las tablas tenant-aware, con funciones helper `SECURITY DEFINER`
       (`SET search_path = pg_catalog, public, pg_temp`) para evitar recursión.
@@ -847,20 +843,19 @@ npm run build
   manda un correo a `ALERT_EMAIL` (variable de Railway; varios correos separados por coma), como mucho uno por
   hora por tipo. Tipos: el agente no pudo consultar a la IA (`agent_ai`), mensajes de WhatsApp/Telegram que no se
   pudieron procesar (`channel_message`), una tarea programada que falla (`scheduled_job:<nombre>`), errores 500
-  del server (`server_error`), correos de reserva que InsForge no envió (`reservation_email`) y eventos de Google
+  del server (`server_error`), correos de reserva que no se pudieron enviar (`reservation_email`) y eventos de Google
   Calendar que fallan (`google_calendar`). Si Google responde que la conexión de un negocio venció
   (`invalid_grant`), la integración queda en estado `error`, Integraciones le pide reconectar y la alerta
   `google_connection_expired` sale a la primera. El correo nunca lleva datos de clientes, solo el tipo de falla y el mensaje técnico.
-  Sin `ALERT_EMAIL` la alerta queda en el log como `alert_triggered`. Usa la misma cuota de correos de InsForge.
+  Sin `ALERT_EMAIL` la alerta queda en el log como `alert_triggered`. Usa la misma cuota de correos de Brevo.
 
 ## Copias de seguridad
 
-El plan gratis de InsForge no hace copias automáticas (solo permite una manual, desde **Database → Backup &
-Restore**). Para no depender de eso, el workflow **Backup database** (`.github/workflows/backup-database.yml`) corre
-todos los domingos a las 3:17 a. m. (hora de Colombia):
+El plan gratis de Supabase no deja descargar copias. Para no depender de eso, el workflow **Backup database**
+(`.github/workflows/backup-database.yml`) corre todos los domingos a las 3:17 a. m. (hora de Colombia):
 
-1. Exporta esquema y datos de la base con la API de InsForge (`scripts/backup-database.mjs`), la misma que usa
-   `insforge db export`.
+1. Exporta con `pg_dump` (cliente 17) el esquema y los datos de `public` (los negocios) y de `auth` (las cuentas de
+   inicio de sesión, con sus contraseñas cifradas) (`scripts/backup-database.mjs`).
 2. Cifra el resultado con AES-256-GCM y una frase que solo conocés vos (`scripts/backup-crypto.mjs`). El
    repositorio es público y cualquier cuenta de GitHub puede bajar los artefactos, así que **sin el secreto
    `BACKUP_PASSPHRASE` el workflow falla en vez de guardar una copia legible**.
@@ -868,19 +863,17 @@ todos los domingos a las 3:17 a. m. (hora de Colombia):
 
 **Configurar (una vez):** en GitHub → Settings → Secrets and variables → Actions, crear `BACKUP_PASSPHRASE` con una
 frase larga (16+ caracteres) que guardes también en tu gestor de contraseñas: **sin esa frase las copias no se
-pueden abrir**. Usa los mismos `INSFORGE_URL` e `INSFORGE_API_KEY` que los otros workflows. Para probarlo:
-Actions → Backup database → Run workflow.
+pueden abrir**. Usa el mismo `SUPABASE_DB_URL` (cadena *Session pooler*) que el workflow de migraciones. Para
+probarlo: Actions → Backup database → Run workflow.
 
 **Restaurar:**
 
 1. Actions → Backup database → la corrida de la fecha → *Artifacts* → descargar y descomprimir el `.zip`.
 2. En tu computador: `node scripts/decrypt-backup.mjs reservasia-AAAA-MM-DD.rbk copia.sql` (te pide la frase).
-3. Antes de tocar nada, crear en InsForge una copia manual del estado actual. Después cargar `copia.sql` con
-   `npx @insforge/cli db import copia.sql` o pegarlo en el editor SQL de InsForge. El SQL tiene datos de clientes:
-   borralo cuando termines.
+3. Antes de tocar nada, sacar otra copia del estado actual. Después cargar `copia.sql` con
+   `psql "$SUPABASE_DB_URL" -f copia.sql`. El SQL tiene datos de clientes: borralo cuando termines.
 
-Qué **no** incluye: los archivos de Storage (fotos de comprobantes, logos) y las cuentas de inicio de sesión, que
-InsForge guarda aparte de las tablas del proyecto.
+Qué **no** incluye: los archivos de Storage (fotos de comprobantes, logos), que Supabase guarda aparte de la base.
 
 ## Simplificaciones conocidas / próximos pasos
 
@@ -911,7 +904,7 @@ cuando la página pública de reservas pasó a pedirle disponibilidad al compute
 agregados más recientes al motor de disponibilidad real en `server/src/services/availability/availabilityService.ts`);
 política de seguridad de contenido pasada a modo bloqueo
 (`Content-Security-Policy` en `app/vercel.json`, tras auditar que no hay scripts/estilos/iframes que la violen);
-invitaciones de equipo ahora avisan por email (`insforge.emails.send`, mejor esfuerzo — si el plan no tiene envío
-de correo habilitado, la invitación igual se crea); login con Google/GitHub y con código por email (sin
+invitaciones de equipo ahora avisan por email (Edge Function `team-invite-email` por Brevo, mejor esfuerzo — si el
+correo no está configurado, la invitación igual se crea); login con Google/GitHub y con código por email (sin
 contraseña) agregados en `/login` y `/register`; bundle del frontend ya dividido por rutas y por vendor
 (`React.lazy` + `manualChunks` en `vite.config.ts`), ningún chunk pasa los 500kB.

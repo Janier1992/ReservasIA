@@ -3,7 +3,7 @@ import { Writable } from "node:stream";
 import pino from "pino";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/lib/insforge.js", () => ({ insforgeAdmin: {} }));
+vi.mock("../src/lib/backend.js", () => ({ backend: {} }));
 
 const { verifyState } = await import("../src/services/google/googleService.js");
 const { env, DEFAULT_OAUTH_STATE_SECRET } = await import("../src/config/env.js");

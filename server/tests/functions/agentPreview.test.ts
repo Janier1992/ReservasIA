@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakeDb } from "./stubs/fakeInsforge.js";
+import { resetFakeDb } from "./stubs/fakeSupabase.js";
 import { buildSystemPrompt } from "../../src/services/agent/systemPrompt.js";
 import { CORE_AGENT_RULES } from "../../src/services/agent/coreRules.js";
 import { EMERGENCY_FALLBACK_REPLY, MEDICAL_ADVICE_FALLBACK_REPLY } from "../../src/services/agent/safetyGuardrails.js";
@@ -52,7 +52,7 @@ function seed(businessType = "barbershop") {
 async function preview(message: string): Promise<{ reply: string }> {
   const { default: handler } = (await import("../../../functions/agent-preview.ts")) as { default: (req: Request) => Promise<Response> };
   const res = await handler(
-    new Request("https://insforge.test/functions/agent-preview", {
+    new Request("https://supabase.test/functions/v1/agent-preview", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer token-owner" },
       body: JSON.stringify({ organization_id: ORG, message })
@@ -71,7 +71,8 @@ function systemPromptSent(): string {
 beforeEach(() => {
   seed();
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  vi.stubGlobal("Deno", { env: { get: (key: string) => ({ INSFORGE_BASE_URL: "https://insforge.test", OPENAI_API_KEY: "k" })[key] } });
+  vi.stubGlobal("Deno", { env: { get: (key: string) => ({ SUPABASE_URL: "https://supabase.test",
+  SUPABASE_ANON_KEY: "anon-key", OPENAI_API_KEY: "k" })[key] } });
   openai.create.mockReset();
   openai.create.mockResolvedValue({ choices: [{ message: { content: "¡Hola! ¿En qué te ayudo?" } }] });
 });

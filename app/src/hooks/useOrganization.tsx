@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "./useAuth";
 import type { OrganizationMembership, OrganizationRole } from "@/types/domain";
 
@@ -28,7 +28,7 @@ export function OrganizationProvider({ children }: { children: ReactNode }) {
     queryKey: ["organization-memberships", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("organization_members")
         .select("organization_id, role, organizations(*)")
         .order("created_at", { ascending: true });

@@ -36,7 +36,7 @@ function deriveKey(): Buffer {
     throw new Error("Falta configurar INTEGRATIONS_ENCRYPTION_KEY en el servidor.");
   }
   // Sin espacios ni saltos de línea al principio o al final: pegar la clave en
-  // el panel de Railway o de InsForge a veces los agrega, y con uno solo de
+  // el panel de Railway o de Supabase a veces los agrega, y con uno solo de
   // más los dos lados derivan claves distintas.
   return crypto.createHash("sha256").update(env.INTEGRATIONS_ENCRYPTION_KEY.trim(), "utf-8").digest();
 }

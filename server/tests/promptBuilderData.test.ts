@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 import { makeData } from "./helpers/agentPromptData.js";
 
 /**
@@ -8,10 +8,10 @@ import { makeData } from "./helpers/agentPromptData.js";
  * sus instrucciones. Complementa promptBuilder.test.ts (reglas y rubros).
  */
 
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -127,7 +127,7 @@ describe("datos del negocio en las instrucciones del agente", () => {
 
 describe("carga de los datos del negocio", () => {
   beforeEach(() => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       organizations: { data: { id: "org-1", business_type: "barbershop", timezone: "America/Bogota", status: "active" }, error: null },
       agents: { data: base.agentConfig, error: null },
       business_profiles: { data: base.businessProfile, error: null },
@@ -152,11 +152,11 @@ describe("carga de los datos del negocio", () => {
   it("sin cliente identificado no lo busca", async () => {
     const data = await loadAgentPromptData("org-1", null);
     expect(data.customer).toBeNull();
-    expect(insforgeMockInstance.database.from).not.toHaveBeenCalledWith("customers");
+    expect(backendMockInstance.database.from).not.toHaveBeenCalledWith("customers");
   });
 
   it("falla con un error claro si el negocio no terminó de configurarse", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       organizations: { data: { id: "org-1", business_type: "barbershop", timezone: "America/Bogota", status: "active" }, error: null },
       agents: { data: null, error: null },
       business_profiles: { data: base.businessProfile, error: null },

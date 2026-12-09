@@ -1,5 +1,5 @@
 import { readIntegrationCredentials } from "../integrations/credentialsCheck.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { AppError, ErrorCodes } from "../../utils/AppError.js";
 
 const TELEGRAM_API_BASE = "https://api.telegram.org";
@@ -39,7 +39,7 @@ export interface ConnectedTelegramBot {
 
 /** Todas las organizaciones con Telegram conectado en este momento. */
 export async function listConnectedTelegramBots(): Promise<ConnectedTelegramBot[]> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("integrations")
     .select("organization_id, credentials, status")
     .eq("provider", "telegram")
@@ -60,7 +60,7 @@ export async function listConnectedTelegramBots(): Promise<ConnectedTelegramBot[
 
 /** Token del bot conectado de un negocio, o null si no tiene Telegram conectado. */
 export async function loadConnectedTelegramBotToken(organizationId: string): Promise<string | null> {
-  const { data } = await insforgeAdmin.database
+  const { data } = await backend.database
     .from("integrations")
     .select("credentials")
     .eq("organization_id", organizationId)

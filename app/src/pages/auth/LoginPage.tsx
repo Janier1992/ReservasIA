@@ -23,7 +23,7 @@ const emailSchema = z.object({ email: z.string().email("Ingresá un email válid
 type FormValues = z.infer<typeof schema>;
 type EmailValues = z.infer<typeof emailSchema>;
 
-/** Espera antes de poder pedir otro código: InsForge limita los reenvíos seguidos. */
+/** Espera antes de poder pedir otro código: Supabase Auth limita los reenvíos seguidos. */
 const RESEND_WAIT_SECONDS = 60;
 
 export function LoginPage() {
@@ -118,7 +118,7 @@ export function LoginPage() {
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder="123456"
-              maxLength={6}
+              maxLength={10}
               inputMode="numeric"
               autoComplete="one-time-code"
             />

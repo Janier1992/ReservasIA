@@ -4,13 +4,13 @@
 // el callback (manejado por el compute service, no por una Edge Function,
 // ver PRP) pueda confiar en qué organización inició el flujo sin volver a
 // pedir autenticación (Google redirige el navegador directo al backend).
-import { createClient } from "npm:@insforge/sdk";
+import { createUserClient } from "./_shared/backend.ts";
 import { google } from "npm:googleapis";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 function jsonResponse(body: unknown, status: number) {
@@ -36,12 +36,10 @@ async function signState(organizationId: string, secret: string): Promise<string
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "GET") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 

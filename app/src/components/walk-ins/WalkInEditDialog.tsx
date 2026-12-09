@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,7 +44,7 @@ export function WalkInEditDialog({ walkIn, services, showPartySize, onClose, onS
       return;
     }
     setSaving(true);
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("walk_ins")
       .update({
         customer_name: form.name.trim(),

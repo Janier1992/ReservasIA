@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 /**
  * Reservas en el server (reservationsService): cómo se traducen los errores
@@ -21,10 +21,10 @@ vi.mock("../src/services/google/googleService.js", () => ({
 }));
 vi.mock("../src/services/notifications/pushService.js", () => ({ notifyNewReservation: vi.fn() }));
 
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -68,12 +68,12 @@ describe("reservas en el server", () => {
     ["RESERVATION_IN_PAST", 422, "No se puede reservar en el pasado."],
     ["SERVICE_NOT_FOUND", 422, "El servicio seleccionado no existe."]
   ])("traduce el error %s de la base a un mensaje claro para el cliente", async (dbError, status, message) => {
-    insforgeMockInstance = createInsforgeMock({}, { book_reservation: { data: null, error: { message: `ERROR: ${dbError}` } } });
+    backendMockInstance = createBackendMock({}, { book_reservation: { data: null, error: { message: `ERROR: ${dbError}` } } });
     await expect(createReservation(input)).rejects.toMatchObject({ statusCode: status, message });
   });
 
   it("un error desconocido de la base no se muestra tal cual al cliente", async () => {
-    insforgeMockInstance = createInsforgeMock({}, { book_reservation: { data: null, error: { message: "connection reset at 10.0.0.3" } } });
+    backendMockInstance = createBackendMock({}, { book_reservation: { data: null, error: { message: "connection reset at 10.0.0.3" } } });
     await expect(createReservation(input)).rejects.toMatchObject({
       statusCode: 500,
       message: "No se pudo completar la operación de reserva."
@@ -81,7 +81,7 @@ describe("reservas en el server", () => {
   });
 
   it("al reprogramar avisa al cliente y mueve el evento de Google Calendar sin invitarlo dos veces", async () => {
-    insforgeMockInstance = createInsforgeMock(
+    backendMockInstance = createBackendMock(
       {},
       { reschedule_reservation: { data: reservation({ google_event_id: "evt-1", start_at: "2030-01-11T15:00:00.000Z" }), error: null } }
     );
@@ -92,7 +92,7 @@ describe("reservas en el server", () => {
   });
 
   it("si falla Google Calendar al reprogramar, la reserva igual queda reprogramada", async () => {
-    insforgeMockInstance = createInsforgeMock({}, { reschedule_reservation: { data: reservation({ google_event_id: "evt-1" }), error: null } });
+    backendMockInstance = createBackendMock({}, { reschedule_reservation: { data: reservation({ google_event_id: "evt-1" }), error: null } });
     updateCalendarEventMock.mockRejectedValueOnce(new Error("Google caído"));
     await expect(
       rescheduleReservation("res-1", new Date("2030-01-11T15:00:00.000Z"), new Date("2030-01-11T16:00:00.000Z"))
@@ -100,7 +100,7 @@ describe("reservas en el server", () => {
   });
 
   it("cuando llega el comprobante, pasa la reserva a esperando confirmación del negocio (nunca a pagada)", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       reservations: [
         { data: reservation({ payment_status: "awaiting_payment" }), error: null },
         { data: reservation({ payment_status: "awaiting_confirmation" }), error: null }
@@ -108,21 +108,21 @@ describe("reservas en el server", () => {
     });
     const updated = await markAwaitingPaymentAsAwaitingConfirmation("org-1", "cust-1");
     expect(updated?.payment_status).toBe("awaiting_confirmation");
-    const updateCalls = insforgeMockInstance.database.from.mock.results
+    const updateCalls = backendMockInstance.database.from.mock.results
       .map((r) => r.value as { update: ReturnType<typeof vi.fn> })
       .flatMap((query) => query.update.mock.calls);
     expect(updateCalls).toEqual([[{ payment_status: "awaiting_confirmation" }]]);
   });
 
   it("si el cliente no tiene ninguna reserva esperando pago, no cambia nada", async () => {
-    insforgeMockInstance = createInsforgeMock({ reservations: { data: null, error: null } });
+    backendMockInstance = createBackendMock({ reservations: { data: null, error: null } });
     expect(await markAwaitingPaymentAsAwaitingConfirmation("org-1", "cust-1")).toBeNull();
   });
 
   it("buscar una reserva de otro negocio o inexistente da 'la reserva no existe'", async () => {
-    insforgeMockInstance = createInsforgeMock({ reservations: { data: null, error: null } });
+    backendMockInstance = createBackendMock({ reservations: { data: null, error: null } });
     await expect(getReservationById("org-1", "res-x")).rejects.toMatchObject({ statusCode: 404, message: "La reserva no existe." });
-    insforgeMockInstance = createInsforgeMock({ reservations: { data: reservation(), error: null } });
+    backendMockInstance = createBackendMock({ reservations: { data: reservation(), error: null } });
     await expect(getReservationById("org-1", "res-1")).resolves.toMatchObject({ id: "res-1" });
   });
 });

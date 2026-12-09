@@ -11,8 +11,9 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3001),
 
-  INSFORGE_URL: z.string().url(),
-  INSFORGE_API_KEY: z.string().min(1),
+  // Proyecto de Supabase: URL y clave service_role (Project Settings → API).
+  SUPABASE_URL: z.string().url(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
 
   OPENAI_API_KEY: z.string().min(1),
   OPENAI_MODEL: z.string().min(1).default("gpt-4o"),
@@ -34,7 +35,7 @@ const envSchema = z.object({
   OAUTH_STATE_SECRET: z.string().min(8).default(DEFAULT_OAUTH_STATE_SECRET),
 
   // Cifra integrations.credentials antes de guardarlo (AES-256-GCM). Debe
-  // configurarse IDÉNTICO como secreto de InsForge (INTEGRATIONS_ENCRYPTION_KEY)
+  // configurarse IDÉNTICO como secreto de las Edge Functions de Supabase (INTEGRATIONS_ENCRYPTION_KEY)
   // para que las Edge Functions que conectan/desconectan canales (que también
   // leen y escriben esa columna) cifren y descifren con la misma clave.
   INTEGRATIONS_ENCRYPTION_KEY: z.string().min(8).default(DEFAULT_INTEGRATIONS_ENCRYPTION_KEY),
@@ -54,8 +55,8 @@ const envSchema = z.object({
   BILLING_ISSUER_PHONE: z.string().optional().default(""),
 
   // Envío de correos por Brevo (API web). Con la clave y el remitente, las
-  // confirmaciones de reserva y las alertas salen por Brevo; sin ellos se
-  // intenta con InsForge (que no envía correos propios en el plan gratis).
+  // confirmaciones de reserva y las alertas salen por Brevo; sin ellos no se
+  // envían correos (Supabase solo manda los de inicio de sesión).
   // MAIL_FROM_EMAIL tiene que estar verificado como remitente en Brevo.
   BREVO_API_KEY: z.string().optional().default(""),
   MAIL_FROM_EMAIL: z.string().optional().default(""),

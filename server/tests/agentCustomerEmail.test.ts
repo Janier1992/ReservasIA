@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 /**
  * El correo que el cliente da por chat tiene que quedar guardado: un correo
@@ -28,10 +28,10 @@ vi.mock("../src/services/customers/customersService.js", () => ({
   getLinkedActiveReservations: vi.fn(async () => [])
 }));
 
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -61,7 +61,7 @@ describe("normalizeEmail", () => {
 describe("crear_reserva con el correo del cliente", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       business_profiles: {
         data: { reservation_duration_minutes: 30, deposit_enabled: false, deposit_mandatory: false, deposit_percentage: null, nequi_phone: null },
         error: null

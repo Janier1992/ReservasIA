@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { env } from "../../config/env.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { reportCriticalFailure } from "../../lib/alerts.js";
 import { sendEmail } from "../../lib/mailer.js";
@@ -80,7 +80,7 @@ export async function handleWompiEvent(event: WompiEvent): Promise<WompiEventOut
     return "ignored_test";
   }
 
-  const { data, error } = await insforgeAdmin.database.rpc("apply_online_subscription_payment", {
+  const { data, error } = await backend.database.rpc("apply_online_subscription_payment", {
     p_reference: transaction.reference,
     p_transaction_id: transaction.id ?? null,
     p_status: transaction.status,
@@ -123,8 +123,8 @@ async function sendPaymentReceipts(
 ): Promise<void> {
   try {
     const [{ data: profile }, { data: payment }] = await Promise.all([
-      insforgeAdmin.database.from("business_profiles").select("name, email, phone, address").eq("organization_id", organizationId).maybeSingle(),
-      insforgeAdmin.database
+      backend.database.from("business_profiles").select("name, email, phone, address").eq("organization_id", organizationId).maybeSingle(),
+      backend.database
         .from("subscription_payments")
         .select("amount, note, paid_at")
         .eq("reference", transaction.reference!)

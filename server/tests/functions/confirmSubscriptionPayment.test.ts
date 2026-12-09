@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fakeDb, resetFakeDb } from "./stubs/fakeInsforge.js";
+import { fakeDb, resetFakeDb } from "./stubs/fakeSupabase.js";
 
 /**
  * confirm-subscription-payment: cuántos meses suma al confirmar. El plan
@@ -10,7 +10,7 @@ import { fakeDb, resetFakeDb } from "./stubs/fakeInsforge.js";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const ENV: Record<string, string> = { INSFORGE_BASE_URL: "https://insforge.test", API_KEY: "admin-key" };
+const ENV: Record<string, string> = { SUPABASE_URL: "https://supabase.test", SUPABASE_ANON_KEY: "anon-key", SUPABASE_SERVICE_ROLE_KEY: "admin-key" };
 
 beforeEach(() => {
   resetFakeDb(
@@ -32,7 +32,7 @@ afterEach(() => {
 async function confirm(body: Record<string, unknown>): Promise<Response> {
   const mod = (await import("../../../functions/confirm-subscription-payment.ts")) as { default: (req: Request) => Promise<Response> };
   return mod.default(
-    new Request("https://insforge.test/functions/confirm-subscription-payment", {
+    new Request("https://supabase.test/functions/v1/confirm-subscription-payment", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer token-support" },
       body: JSON.stringify({ payment_id: "pay-1", action: "confirm", ...body })

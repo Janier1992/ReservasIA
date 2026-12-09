@@ -1,5 +1,5 @@
 import { addMinutes } from "date-fns";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { AppError, ErrorCodes } from "../../utils/AppError.js";
 import { getAvailableSlots } from "../availability/availabilityService.js";
 import { findOrCreateCustomerByPhone } from "../customers/customersService.js";
@@ -54,7 +54,7 @@ const NOT_AVAILABLE = () =>
   new AppError(ErrorCodes.ORGANIZATION_NOT_FOUND, "Este negocio no tiene reservas en línea disponibles.", 404);
 
 export async function resolveOrganization(slug: string) {
-  const { data: org, error } = await insforgeAdmin.database
+  const { data: org, error } = await backend.database
     .from("organizations")
     .select("id, slug, business_type, timezone, status, disabled_modules")
     .eq("slug", slug)
@@ -71,14 +71,14 @@ export async function getPublicBusiness(slug: string, now = new Date()): Promise
   const org = await resolveOrganization(slug);
 
   const [{ data: profile }, { data: services, error: servicesError }] = await Promise.all([
-    insforgeAdmin.database
+    backend.database
       .from("business_profiles")
       // "*" y no la lista de columnas: address_details y maps_url llegan con la
       // migración 20261029090000 y, hasta aplicarla, pedirlas por nombre fallaría.
       .select("*")
       .eq("organization_id", org.id)
       .maybeSingle(),
-    insforgeAdmin.database
+    backend.database
       .from("services")
       .select("id, name, description, duration_minutes, price, currency, available_days, sold_out_on")
       .eq("organization_id", org.id)
@@ -123,7 +123,7 @@ export async function getPublicBusiness(slug: string, now = new Date()): Promise
 }
 
 export async function assertActiveService(organizationId: string, serviceId: string) {
-  const { data: service } = await insforgeAdmin.database
+  const { data: service } = await backend.database
     .from("services")
     .select("id, duration_minutes")
     .eq("organization_id", organizationId)
@@ -192,7 +192,7 @@ export async function createPublicReservation(slug: string, input: PublicBooking
 
   // Prueba de la autorización (Ley 1581, art. 9): la primera vez que la da.
   if (!customer.data_consent_at) {
-    await insforgeAdmin.database
+    await backend.database
       .from("customers")
       .update({ data_consent_at: now.toISOString(), data_consent_source: "public_page" })
       .eq("id", customer.id);
@@ -204,7 +204,7 @@ export async function createPublicReservation(slug: string, input: PublicBooking
   let notes = [custom ? `Servicio solicitado: ${custom}` : null, input.notes?.trim() || null].filter(Boolean).join(". ") || null;
   if (requiresHealthDataConsent(org.business_type)) {
     if (input.healthDataConsent && !customer.health_data_consent_at) {
-      await insforgeAdmin.database
+      await backend.database
         .from("customers")
         .update({ health_data_consent_at: now.toISOString(), health_data_consent_source: "public_page" })
         .eq("id", customer.id);

@@ -2,7 +2,7 @@
 
 Esta guía mueve el **servidor** (hoy en Railway) y el **panel web** (hoy en Vercel) a una VPS con
 [Dokploy](https://dokploy.com). La base de datos, el login, el almacenamiento y las Edge Functions
-siguen en **InsForge**: no se tocan.
+siguen en **Supabase**: no se tocan.
 
 El repositorio es un monorepo con workspaces de npm (`app/` y `server/`). Cada parte tiene su
 Dockerfile en `deploy/` y **los dos se construyen desde la raíz del repo**. No se llaman
@@ -33,10 +33,10 @@ el día del cambio, no los detectan ni cambian cómo construyen.
    |---|---|
    | `NODE_ENV` | `production` |
    | `PORT` | `3001` (el Dockerfile ya lo trae; dejalo igual al puerto del dominio) |
-   | `INSFORGE_URL`, `INSFORGE_API_KEY` | Igual que en Railway. |
+   | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Igual que en Railway. |
    | `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_BASE_URL` | Igual que en Railway. |
    | `INTEGRATIONS_ENCRYPTION_KEY` | **Exactamente el mismo valor**: si cambia, no se pueden leer las credenciales guardadas de Telegram y YCloud. |
-   | `OAUTH_STATE_SECRET` | El mismo que en Railway y en InsForge. |
+   | `OAUTH_STATE_SECRET` | El mismo que en Railway y en los secretos de las Edge Functions de Supabase. |
    | `APP_URL` | URL del panel nuevo, por ejemplo `https://app.tudominio.com` (CORS y enlaces de los correos). |
    | `API_URL` | URL pública del servidor nuevo, por ejemplo `https://api.tudominio.com`. |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | La URI de redirección cambia con el dominio (ver paso 4). |
@@ -68,8 +68,8 @@ el día del cambio, no los detectan ni cambian cómo construyen.
 
    | Build arg | Valor |
    |---|---|
-   | `VITE_INSFORGE_URL` | Igual que en Vercel. |
-   | `VITE_INSFORGE_ANON_KEY` | Igual que en Vercel (es la clave **anónima**, pública). |
+   | `VITE_SUPABASE_URL` | Igual que en Vercel. |
+   | `VITE_SUPABASE_ANON_KEY` | Igual que en Vercel (es la clave **anónima**, pública). |
    | `VITE_API_URL` | `https://api.tudominio.com` |
    | `VITE_VAPID_PUBLIC_KEY` | Igual que `VAPID_PUBLIC_KEY` del servidor. |
    | `VITE_WOMPI_ENABLED` | `true` |
@@ -97,7 +97,7 @@ Con el servidor y el panel nuevos funcionando (health en 200 y login cargando):
 1. **Servidor nuevo:** `DISABLE_BACKGROUND_WORKERS=false` y redeploy.
 2. **Railway:** apagá el servicio *server* (o bajalo a 0 réplicas) **en el mismo momento**.
 3. **Wompi** (modo producción) → URL de eventos: `https://api.tudominio.com/api/webhooks/wompi`.
-4. **InsForge → Secrets:** `SERVER_PUBLIC_URL=https://api.tudominio.com` y `APP_URL=https://app.tudominio.com`.
+4. **Supabase → Edge Functions → Secrets:** `SERVER_PUBLIC_URL=https://api.tudominio.com` y `APP_URL=https://app.tudominio.com`.
 5. **Telegram:** en modo *polling* no hay que hacer nada. En modo *webhook*, cambiá
    `TELEGRAM_WEBHOOK_BASE_URL` al dominio nuevo y reconectá los bots.
 6. **YCloud (WhatsApp):** reconectá desde *Integraciones* para que registre el webhook con el
@@ -116,6 +116,6 @@ docker run --rm -p 3001:3001 --env-file server/.env reservasia-server
 curl http://localhost:3001/api/health
 
 docker build -f deploy/app.Dockerfile -t reservasia-app \
-  --build-arg VITE_INSFORGE_URL=... --build-arg VITE_INSFORGE_ANON_KEY=... --build-arg VITE_API_URL=http://localhost:3001 .
+  --build-arg VITE_SUPABASE_URL=... --build-arg VITE_SUPABASE_ANON_KEY=... --build-arg VITE_API_URL=http://localhost:3001 .
 docker run --rm -p 8080:80 -e SERVER_UPSTREAM=http://host.docker.internal:3001 reservasia-app
 ```

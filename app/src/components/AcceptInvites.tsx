@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { usePendingInvitesForMe } from "@/hooks/usePendingInvites";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ export function AcceptInvites({ onAccepted }: { onAccepted: () => void }) {
   async function accept(inviteId: string, organizationId: string) {
     setAcceptingId(inviteId);
     try {
-      await insforge.database.rpc("accept_organization_invite", { p_invite_id: inviteId });
+      await supabase.rpc("accept_organization_invite", { p_invite_id: inviteId });
       toast.success("¡Te uniste al equipo!");
       await refetchOrganizations();
       setCurrentOrganizationId(organizationId);

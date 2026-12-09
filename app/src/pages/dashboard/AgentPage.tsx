@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Send, Trash2 } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { functionsClient } from "@/lib/functionsClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,7 @@ export function AgentPage() {
     queryKey: ["agent-config", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database.from("agents").select("*").eq("organization_id", currentOrganizationId).single();
+      const { data, error } = await supabase.from("agents").select("*").eq("organization_id", currentOrganizationId).single();
       if (error) throw error;
       return data as AgentConfig;
     }
@@ -45,7 +45,7 @@ export function AgentPage() {
     queryKey: ["agent-rules", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("agent_rules")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -57,7 +57,7 @@ export function AgentPage() {
 
   async function saveConfig() {
     if (!draftConfig) return;
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("agents")
       .update({
         name: draftConfig.name,
@@ -80,7 +80,7 @@ export function AgentPage() {
 
   async function addRule() {
     if (!newRule.name.trim() || !newRule.instruction.trim() || !currentOrganizationId) return;
-    const { error } = await insforge.database.from("agent_rules").insert([
+    const { error } = await supabase.from("agent_rules").insert([
       {
         organization_id: currentOrganizationId,
         name: newRule.name.trim(),
@@ -97,7 +97,7 @@ export function AgentPage() {
   }
 
   async function removeRule(id: string) {
-    await insforge.database.from("agent_rules").delete().eq("id", id);
+    await supabase.from("agent_rules").delete().eq("id", id);
     queryClient.invalidateQueries({ queryKey: ["agent-rules", currentOrganizationId] });
   }
 

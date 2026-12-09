@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Gift, Plus } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,7 +35,7 @@ export function CustomerPlansSection({ organizationId, customerId, timezone, cas
   const { data: plans = [] } = useQuery({
     queryKey,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("customer_plans")
         .select("*")
         .eq("organization_id", organizationId)
@@ -50,7 +50,7 @@ export function CustomerPlansSection({ organizationId, customerId, timezone, cas
     queryKey: ["package-plans-active", organizationId],
     enabled: selling,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("package_plans")
         .select("*")
         .eq("organization_id", organizationId)
@@ -77,7 +77,7 @@ export function CustomerPlansSection({ organizationId, customerId, timezone, cas
     const plan = catalog.find((p) => p.id === planId);
     if (!plan || !startsOn) return;
     setSaving(true);
-    const { data, error } = await insforge.database
+    const { data, error } = await supabase
       .from("customer_plans")
       .insert([customerPlanFromCatalog(plan, organizationId, customerId, startsOn)])
       .select("id")

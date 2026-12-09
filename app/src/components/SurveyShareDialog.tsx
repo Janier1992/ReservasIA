@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Copy, MessageCircle, Send } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { functionsClient } from "@/lib/functionsClient";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,7 +38,7 @@ export function SurveyShareDialog({ target, organizationId, businessName, onOpen
     }
     let cancelled = false;
     (async () => {
-      const existing = await insforge.database
+      const existing = await supabase
         .from("survey_requests")
         .select("*")
         .eq("organization_id", organizationId)
@@ -46,7 +46,7 @@ export function SurveyShareDialog({ target, organizationId, businessName, onOpen
         .maybeSingle();
       let row = existing.data as SurveyRequest | null;
       if (!row) {
-        const created = await insforge.database
+        const created = await supabase
           .from("survey_requests")
           .insert([{ organization_id: organizationId, reservation_id: target.reservationId, customer_id: target.customerId }])
           .select("*")
@@ -71,7 +71,7 @@ export function SurveyShareDialog({ target, organizationId, businessName, onOpen
 
   async function markSent(via: "whatsapp_link" | "chat" | "copy") {
     if (!request) return;
-    await insforge.database.from("survey_requests").update({ sent_via: via, sent_at: new Date().toISOString() }).eq("id", request.id);
+    await supabase.from("survey_requests").update({ sent_via: via, sent_at: new Date().toISOString() }).eq("id", request.id);
     onSent?.();
   }
 

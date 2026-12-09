@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 // Regla dura de datos de salud (Ley 1581): en consultorios, clínicas y
 // fisioterapia el motivo de consulta que el modelo mande en `notas` NO se
@@ -22,10 +22,10 @@ vi.mock("../src/services/customers/customersService.js", () => ({
 }));
 
 let businessType = "dental";
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -37,7 +37,7 @@ const args = { fecha: "2026-10-05", hora: "10:00", nombre_cliente: "Ana", telefo
 describe("crear_reserva y la autorización de datos de salud", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       business_profiles: {
         data: { reservation_duration_minutes: 30, deposit_enabled: false, deposit_mandatory: false, deposit_percentage: null, nequi_phone: null },
         error: null

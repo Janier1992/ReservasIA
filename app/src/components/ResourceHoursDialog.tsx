@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, X } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -55,11 +55,11 @@ export function ResourceHoursDialog({ resource, periods, onOpenChange, onSaved }
       return;
     }
     setSaving(true);
-    const { error: deleteError } = await insforge.database.from("resource_hour_periods").delete().eq("resource_id", resource.id);
+    const { error: deleteError } = await supabase.from("resource_hour_periods").delete().eq("resource_id", resource.id);
     const { error } =
       deleteError || toSave.length === 0
         ? { error: deleteError }
-        : await insforge.database
+        : await supabase
             .from("resource_hour_periods")
             .insert(toSave.map((d) => ({ ...d, organization_id: resource.organization_id, resource_id: resource.id })));
     setSaving(false);

@@ -5,14 +5,14 @@
 // Devuelve solo datos estructurados; el registro lo hace el panel con los
 // permisos del usuario (RLS), así que esta función no escribe nada.
 //
-// Secretos de InsForge: GEMINI_API_KEY (obligatorio), GEMINI_MODEL (opcional).
+// Secretos de las funciones de Supabase: GEMINI_API_KEY (obligatorio), GEMINI_MODEL (opcional).
 // La clave de Gemini nunca llega al navegador.
-import { createClient } from "npm:@insforge/sdk";
+import { createUserClient } from "./_shared/backend.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 const MAX_TRANSCRIPT_LENGTH = 1000;
@@ -86,14 +86,12 @@ export default async function handler(req: Request): Promise<Response> {
 
   const geminiKey = Deno.env.get("GEMINI_API_KEY");
   if (!geminiKey) {
-    return errorResponse("VOICE_NOT_CONFIGURED", "El registro por voz no está configurado (falta GEMINI_API_KEY en InsForge).", 503);
+    return errorResponse("VOICE_NOT_CONFIGURED", "El registro por voz no está configurado (falta GEMINI_API_KEY en las funciones de Supabase).", 503);
   }
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return errorResponse("UNAUTHENTICATED", "Sesión requerida.", 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) return errorResponse("UNAUTHENTICATED", "Sesión requerida.", 401);
 

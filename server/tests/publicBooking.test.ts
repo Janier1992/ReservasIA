@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 const getAvailableSlotsMock = vi.fn();
 const findOrCreateCustomerByPhoneMock = vi.fn();
@@ -20,7 +20,7 @@ const SERVICE_ID = "11111111-1111-4111-8111-111111111111";
 const ACTIVE_ORG = { id: "org-1", slug: "lavadero-aguaclara", business_type: "car_wash", timezone: "America/Bogota", status: "active", disabled_modules: [] };
 
 function mockFor(org: Record<string, unknown> | null) {
-  return createInsforgeMock({
+  return createBackendMock({
     organizations: { data: org, error: null },
     business_profiles: {
       data: { name: "Lavadero Aguaclara", description: null, address: "Calle 1", phone: "300", logo_url: null, max_booking_days: 30 },
@@ -33,10 +33,10 @@ function mockFor(org: Record<string, unknown> | null) {
   });
 }
 
-let insforgeMockInstance = mockFor(ACTIVE_ORG);
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = mockFor(ACTIVE_ORG);
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -68,7 +68,7 @@ const nextIp = () => `10.0.0.${++ip}`;
 describe("API pública de reservas", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    insforgeMockInstance = mockFor(ACTIVE_ORG);
+    backendMockInstance = mockFor(ACTIVE_ORG);
     getAvailableSlotsMock.mockResolvedValue({ slots: [SLOT], timezone: "America/Bogota" });
     findOrCreateCustomerByPhoneMock.mockResolvedValue({ id: "cust-1" });
     createReservationMock.mockResolvedValue({ id: "res-1", start_at: SLOT.start, end_at: SLOT.end });
@@ -83,7 +83,7 @@ describe("API pública de reservas", () => {
 
   it("responde el mismo 404 para un negocio inexistente, suspendido o sin página pública", async () => {
     for (const org of [null, { ...ACTIVE_ORG, status: "suspended" }, { ...ACTIVE_ORG, disabled_modules: ["public_booking"] }]) {
-      insforgeMockInstance = mockFor(org);
+      backendMockInstance = mockFor(org);
       const res = await request(app).get("/api/public/businesses/lavadero-aguaclara");
       expect(res.status).toBe(404);
       expect(res.body.error.message).toBe("Este negocio no tiene reservas en línea disponibles.");
@@ -101,7 +101,7 @@ describe("API pública de reservas", () => {
     expect(res.status).toBe(201);
     expect(findOrCreateCustomerByPhoneMock).toHaveBeenCalledWith("org-1", "+573001112233", "Carlos Ruiz", undefined);
     // Queda la prueba de la autorización en el cliente (Ley 1581, art. 9).
-    expect(insforgeMockInstance.database.from).toHaveBeenCalledWith("customers");
+    expect(backendMockInstance.database.from).toHaveBeenCalledWith("customers");
     expect(createReservationMock).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: "org-1", resourceId: "bay-2", source: "web", specialRequests: "Placa GHT331" })
     );
@@ -120,14 +120,14 @@ describe("API pública de reservas", () => {
 
   it("en un consultorio odontológico descarta el motivo de la consulta salvo que el paciente marque la autorización de datos de salud", async () => {
     const dental = { ...ACTIVE_ORG, slug: "consultorio", business_type: "dental" };
-    insforgeMockInstance = mockFor(dental);
+    backendMockInstance = mockFor(dental);
     const body = { ...validBooking, notes: "Dolor de muela" };
 
     let res = await request(app).post("/api/public/businesses/consultorio/reservations").set("X-Forwarded-For", nextIp()).send(body);
     expect(res.status).toBe(201);
     expect(createReservationMock).toHaveBeenLastCalledWith(expect.objectContaining({ specialRequests: null }));
 
-    insforgeMockInstance = mockFor(dental);
+    backendMockInstance = mockFor(dental);
     res = await request(app)
       .post("/api/public/businesses/consultorio/reservations")
       .set("X-Forwarded-For", nextIp())

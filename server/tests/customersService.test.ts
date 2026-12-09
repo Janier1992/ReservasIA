@@ -1,11 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
-let insforgeMockInstance = createInsforgeMock({});
+let backendMockInstance = createBackendMock({});
 
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -17,7 +17,7 @@ describe("ensureCustomerDetails", () => {
   });
 
   it("completa nombre y correo cuando el cliente todavía no tiene ninguno", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       customers: [
         { data: { id: "cust-1", organization_id: "org-1", phone: "telegram:999", name: null, email: null }, error: null },
         { data: { id: "cust-1", organization_id: "org-1", phone: "telegram:999", name: "Ferley", email: "f@x.com" }, error: null }
@@ -30,7 +30,7 @@ describe("ensureCustomerDetails", () => {
   });
 
   it("nunca reemplaza un nombre que el cliente ya tenía", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       customers: { data: { id: "cust-1", organization_id: "org-1", phone: "telegram:999", name: "Nombre Original", email: null }, error: null }
     });
 
@@ -39,7 +39,7 @@ describe("ensureCustomerDetails", () => {
   });
 
   it("reemplaza el correo guardado por el que el cliente da para esta reserva", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       customers: [
         { data: { id: "cust-1", organization_id: "org-1", phone: "telegram:999", name: "Ana", email: "vieja@x.com" }, error: null },
         { data: { id: "cust-1", organization_id: "org-1", phone: "telegram:999", name: "Ana", email: "nueva@x.com" }, error: null }
@@ -48,7 +48,7 @@ describe("ensureCustomerDetails", () => {
 
     const result = await ensureCustomerDetails("org-1", "cust-1", "Ana", " nueva@x.com ");
     expect(result.email).toBe("nueva@x.com");
-    const updates = (insforgeMockInstance.database.from as unknown as { mock: { results: { value: { update: { mock: { calls: unknown[][] } } } }[] } }).mock.results
+    const updates = (backendMockInstance.database.from as unknown as { mock: { results: { value: { update: { mock: { calls: unknown[][] } } } }[] } }).mock.results
       .flatMap((r) => r.value.update.mock.calls)
       .map((c) => c[0]);
     expect(updates).toEqual([{ email: "nueva@x.com" }]);
@@ -62,7 +62,7 @@ describe("ensureCustomerDetails", () => {
   });
 
   it("lanza CUSTOMER_NOT_FOUND cuando el customerId de la conversación no existe", async () => {
-    insforgeMockInstance = createInsforgeMock({
+    backendMockInstance = createBackendMock({
       customers: { data: null, error: null }
     });
 

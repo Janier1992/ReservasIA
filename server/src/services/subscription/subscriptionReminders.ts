@@ -1,5 +1,5 @@
 import { env } from "../../config/env.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { sendEmail } from "../../lib/mailer.js";
 
@@ -107,7 +107,7 @@ export function reminderEmail(
 export async function sendSubscriptionReminders(now = new Date()): Promise<{ sent: number }> {
   const since = new Date(now.getTime() - SUSPENDED_NOTICE_WINDOW_MS).toISOString();
   const until = new Date(now.getTime() + 5 * DAY_MS).toISOString();
-  const { data: orgs, error } = await insforgeAdmin.database
+  const { data: orgs, error } = await backend.database
     .from("organizations")
     .select("id, name, status, subscription_expires_at, trial_ends_at")
     .in("status", ["active", "suspended"])
@@ -125,7 +125,7 @@ export async function sendSubscriptionReminders(now = new Date()): Promise<{ sen
     const kind = reminderKindFor(org, now);
     if (!kind) continue;
     try {
-      const { data: profile } = await insforgeAdmin.database
+      const { data: profile } = await backend.database
         .from("business_profiles")
         .select("name, email")
         .eq("organization_id", org.id)
@@ -133,7 +133,7 @@ export async function sendSubscriptionReminders(now = new Date()): Promise<{ sen
       const email = (profile as { email?: string | null } | null)?.email?.trim();
       if (!email) continue;
 
-      const { data: claimed, error: claimError } = await insforgeAdmin.database.rpc("claim_subscription_reminder", {
+      const { data: claimed, error: claimError } = await backend.database.rpc("claim_subscription_reminder", {
         p_organization_id: org.id,
         p_kind: kind,
         p_period_end: org.subscription_expires_at

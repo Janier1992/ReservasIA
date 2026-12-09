@@ -15,17 +15,19 @@ import { AuthLayout } from "./AuthLayout";
 const emailSchema = z.object({ email: z.string().email("Ingresá un email válido") });
 type EmailValues = z.infer<typeof emailSchema>;
 
-/** Espera antes de poder pedir otro correo: InsForge limita los reenvíos seguidos. */
+/** Espera antes de poder pedir otro correo: Supabase Auth limita los reenvíos seguidos. */
 const RESEND_WAIT_SECONDS = 60;
 
+/**
+ * El correo de recuperación trae un código para escribir acá (plantilla de
+ * Supabase con {{ .Token }}); si además trae el enlace, lo atiende /reset-password.
+ */
 interface SentReset {
   email: string;
-  /** "code": el correo trae un código para escribir acá; "link": trae un enlace a /reset-password. */
-  method: "code" | "link";
 }
 
 export function ForgotPasswordPage() {
-  const { sendPasswordReset, getResetPasswordMethod, exchangeResetCode, resetPassword } = useAuth();
+  const { sendPasswordReset, exchangeResetCode, resetPassword } = useAuth();
   const navigate = useNavigate();
   const [sent, setSent] = useState<SentReset | null>(null);
   const [code, setCode] = useState("");
@@ -42,10 +44,10 @@ export function ForgotPasswordPage() {
 
   const onSendCode = async (values: EmailValues) => {
     try {
-      const [, method] = await Promise.all([sendPasswordReset(values.email), getResetPasswordMethod()]);
-      setSent({ email: values.email, method });
+      await sendPasswordReset(values.email);
+      setSent({ email: values.email });
       resendWait.start(RESEND_WAIT_SECONDS);
-      toast.success(method === "link" ? "Te enviamos un enlace para restablecer tu contraseña." : "Te enviamos un código para restablecer tu contraseña.");
+      toast.success("Te enviamos un código para restablecer tu contraseña.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo enviar el código.");
     }
@@ -69,8 +71,8 @@ export function ForgotPasswordPage() {
     if (!sent || code.length < 4 || newPassword.length < 6) return;
     setSubmitting(true);
     try {
-      const token = await exchangeResetCode(sent.email, code);
-      await resetPassword(newPassword, token);
+      await exchangeResetCode(sent.email, code);
+      await resetPassword(newPassword);
       toast.success("Contraseña actualizada. Iniciá sesión con tu nueva contraseña.");
       navigate("/login", { replace: true });
     } catch (err) {
@@ -81,7 +83,6 @@ export function ForgotPasswordPage() {
   };
 
   if (sent) {
-    const what = sent.method === "link" ? "enlace" : "código";
     const resendHelp = (
       <div className="space-y-3 border-t border-border pt-4 text-center">
         <p className="text-xs text-muted-foreground">
@@ -89,7 +90,7 @@ export function ForgotPasswordPage() {
           <span className="font-medium">{sent.email}</span> sea el correo con el que creaste la cuenta.
         </p>
         <Button type="button" variant="outline" className="w-full" onClick={onResend} disabled={resending || resendWait.remaining > 0}>
-          {resending ? "Reenviando..." : resendWait.remaining > 0 ? `Reenviar ${what} (${resendWait.remaining} s)` : `Reenviar ${what}`}
+          {resending ? "Reenviando..." : resendWait.remaining > 0 ? `Reenviar código (${resendWait.remaining} s)` : "Reenviar código"}
         </Button>
         <button type="button" className="text-sm font-medium text-primary hover:underline" onClick={() => setSent(null)}>
           Usar otro correo
@@ -97,23 +98,12 @@ export function ForgotPasswordPage() {
       </div>
     );
 
-    if (sent.method === "link") {
-      return (
-        <AuthLayout title="Revisá tu correo" subtitle={`Te enviamos un enlace a ${sent.email}`}>
-          <div className="space-y-4">
-            <p className="text-sm">Abrí el enlace del correo para elegir tu nueva contraseña. El enlace vence después de un rato: si no te funciona, pedí otro.</p>
-            {resendHelp}
-          </div>
-        </AuthLayout>
-      );
-    }
-
     return (
       <AuthLayout title="Nueva contraseña" subtitle={`Ingresá el código enviado a ${sent.email} y tu nueva contraseña`}>
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="code">Código</Label>
-            <Input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" maxLength={6} inputMode="numeric" autoComplete="one-time-code" />
+            <Input id="code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" maxLength={10} inputMode="numeric" autoComplete="one-time-code" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="newPassword">Nueva contraseña</Label>

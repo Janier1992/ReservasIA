@@ -1,7 +1,7 @@
 name: Backup database
 
-# Copia de seguridad semanal de la base de InsForge (el plan gratis no hace
-# copias automáticas). Exporta esquema y datos, los cifra con la frase del
+# Copia de seguridad semanal de la base de Supabase (el plan gratis no guarda
+# copias descargables). Exporta esquema y datos con pg_dump, los cifra con la frase del
 # secreto BACKUP_PASSPHRASE y guarda el archivo .rbk como artefacto de esta
 # corrida durante 90 días (el máximo de GitHub): siempre hay ~12 copias.
 #
@@ -30,11 +30,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # pg_dump tiene que ser de la versión mayor de la base o más nueva:
+      # Supabase usa Postgres 17 (o 15 en proyectos viejos), así que va el cliente 17.
+      - name: Instalar pg_dump 17
+        run: |
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - name: Exportar y cifrar la base
         id: backup
+        # SUPABASE_DB_URL: la cadena "Session pooler" (los runners no tienen IPv6).
         env:
-          INSFORGE_URL: ${{ secrets.INSFORGE_URL }}
-          INSFORGE_API_KEY: ${{ secrets.INSFORGE_API_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           name="reservasia-$(date -u +%Y-%m-%d)"

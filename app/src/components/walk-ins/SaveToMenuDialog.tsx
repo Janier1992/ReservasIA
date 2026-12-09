@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,7 +49,7 @@ export function SaveToMenuDialog({ organizationId, item, services, currency, onC
       return;
     }
     setSaving(true);
-    const { error } = await insforge.database.from("services").insert([
+    const { error } = await supabase.from("services").insert([
       {
         organization_id: organizationId,
         name,

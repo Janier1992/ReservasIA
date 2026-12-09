@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 process.env.TELEGRAM_MODE = "webhook";
 process.env.TELEGRAM_WEBHOOK_BASE_URL = "https://api.reservas.test/";
@@ -26,10 +26,10 @@ vi.mock("../src/services/telegram/telegramService.js", () => ({
   TELEGRAM_POLL_CONFLICT: "TELEGRAM_POLL_CONFLICT"
 }));
 
-let insforgeMockInstance = createInsforgeMock({}, { acquire_scheduler_lease: { data: true, error: null } });
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({}, { acquire_scheduler_lease: { data: true, error: null } });
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -43,7 +43,7 @@ const update = { update_id: 10, message: { message_id: 5, date: 0, chat: { id: 9
 describe("Telegram por webhook", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    insforgeMockInstance = createInsforgeMock({}, { acquire_scheduler_lease: { data: true, error: null } });
+    backendMockInstance = createBackendMock({}, { acquire_scheduler_lease: { data: true, error: null } });
     loadTokenMock.mockResolvedValue("bot-token-a");
   });
 

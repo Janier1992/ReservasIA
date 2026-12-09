@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Clock, Plus, Trash2 } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useCurrentBusinessTheme } from "@/hooks/useBusinessTheme";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export function ResourcesPage() {
     queryKey: ["resources-page", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("resources")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -47,7 +47,7 @@ export function ResourcesPage() {
     queryKey: hoursKey,
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("resource_hour_periods")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -66,7 +66,7 @@ export function ResourcesPage() {
       toast.error("La capacidad debe ser un número entero mayor a 0.");
       return;
     }
-    const { error } = await insforge.database.from("resources").insert([
+    const { error } = await supabase.from("resources").insert([
       {
         organization_id: currentOrganizationId,
         name: form.name.trim(),
@@ -83,12 +83,12 @@ export function ResourcesPage() {
   }
 
   async function toggleActive(resource: Resource) {
-    await insforge.database.from("resources").update({ is_active: !resource.is_active }).eq("id", resource.id);
+    await supabase.from("resources").update({ is_active: !resource.is_active }).eq("id", resource.id);
     invalidate();
   }
 
   async function remove(resource: Resource) {
-    await insforge.database.from("resources").delete().eq("id", resource.id);
+    await supabase.from("resources").delete().eq("id", resource.id);
     invalidate();
   }
 

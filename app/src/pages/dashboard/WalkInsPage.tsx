@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { BellRing, CalendarCheck, Clock, Hourglass, Pencil, Settings2, Trash2, UserCheck, Wallet } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useCurrentBusinessTheme } from "@/hooks/useBusinessTheme";
 import { useBusinessBranding } from "@/hooks/useBusinessBranding";
@@ -105,13 +105,13 @@ export function WalkInsPage() {
     refetchInterval: live ? 30_000 : 5_000,
     queryFn: async () => {
       const [active, today] = await Promise.all([
-        insforge.database
+        supabase
           .from("walk_ins")
           .select(WALK_IN_SELECT)
           .eq("organization_id", currentOrganizationId)
           .in("status", ["waiting", "in_service"])
           .order("arrived_at", { ascending: true }),
-        insforge.database
+        supabase
           .from("walk_ins")
           .select(WALK_IN_SELECT)
           .eq("organization_id", currentOrganizationId)
@@ -133,7 +133,7 @@ export function WalkInsPage() {
     refetchInterval: live ? 60_000 : 10_000,
     queryFn: async () => {
       const { from, to } = zonedDayRange(upcomingDates(timezone, 1)[0], timezone);
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("reservations")
         .select("*, customers(name, phone), services(name), resources(name)")
         .eq("organization_id", currentOrganizationId)
@@ -151,7 +151,7 @@ export function WalkInsPage() {
     queryKey: ["walk-ins-services", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("services")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -166,7 +166,7 @@ export function WalkInsPage() {
     queryKey: ["walk-ins-resources", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("resources")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -229,7 +229,7 @@ export function WalkInsPage() {
 
   async function checkIn(r: TodayReservation) {
     setBusyId(r.id);
-    const { data, error } = await insforge.database.rpc("check_in_reservation", { p_reservation_id: r.id });
+    const { data, error } = await supabase.rpc("check_in_reservation", { p_reservation_id: r.id });
     setBusyId(null);
     if (error) {
       toast.error(walkInErrorMessage(error));
@@ -244,7 +244,7 @@ export function WalkInsPage() {
   async function markNoShow(r: TodayReservation) {
     if (!window.confirm(`¿Marcar que ${r.customer_name || r.customers?.name || "el cliente"} no vino?`)) return;
     setBusyId(r.id);
-    const { error } = await insforge.database.from("reservations").update({ status: "no_show" }).eq("id", r.id);
+    const { error } = await supabase.from("reservations").update({ status: "no_show" }).eq("id", r.id);
     setBusyId(null);
     if (error) {
       toast.error(error.message);
@@ -257,7 +257,7 @@ export function WalkInsPage() {
   async function serve(walkIn: WalkIn) {
     const choice = resourceChoice[walkIn.id];
     setBusyId(walkIn.id);
-    const { error } = await insforge.database.rpc("serve_walk_in", {
+    const { error } = await supabase.rpc("serve_walk_in", {
       p_walk_in_id: walkIn.id,
       p_resource_id: choice && choice !== NONE ? choice : null
     });
@@ -275,7 +275,7 @@ export function WalkInsPage() {
   /** Finalizar (en atención) o "Atendido" directo desde la espera: complete_walk_in hace ambos. */
   async function complete(walkIn: WalkIn) {
     setBusyId(walkIn.id);
-    const { data, error } = await insforge.database.rpc("complete_walk_in", { p_walk_in_id: walkIn.id });
+    const { data, error } = await supabase.rpc("complete_walk_in", { p_walk_in_id: walkIn.id });
     setBusyId(null);
     if (error) {
       toast.error(walkInErrorMessage(error));
@@ -295,7 +295,7 @@ export function WalkInsPage() {
 
   async function markReady(walkIn: WalkIn) {
     setBusyId(walkIn.id);
-    const { error } = await insforge.database.from("walk_ins").update({ ready_at: new Date().toISOString() }).eq("id", walkIn.id);
+    const { error } = await supabase.from("walk_ins").update({ ready_at: new Date().toISOString() }).eq("id", walkIn.id);
     setBusyId(null);
     if (error) {
       toast.error(error.message);
@@ -312,7 +312,7 @@ export function WalkInsPage() {
   async function remove(walkIn: WalkIn) {
     if (!window.confirm(`¿Eliminar el registro de ${walkIn.customer_name}? No se puede deshacer.`)) return;
     setBusyId(walkIn.id);
-    const { error } = await insforge.database.rpc("delete_walk_in", { p_walk_in_id: walkIn.id });
+    const { error } = await supabase.rpc("delete_walk_in", { p_walk_in_id: walkIn.id });
     setBusyId(null);
     if (error) {
       toast.error(walkInErrorMessage(error));
@@ -325,7 +325,7 @@ export function WalkInsPage() {
 
   async function markLeft(walkIn: WalkIn) {
     setBusyId(walkIn.id);
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("walk_ins")
       .update({ status: "left", finished_at: new Date().toISOString() })
       .eq("id", walkIn.id)

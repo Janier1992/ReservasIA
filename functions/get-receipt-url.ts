@@ -4,12 +4,12 @@
 // del mensaje, y recién ahí genera una signed URL de corta duración con el
 // cliente admin (el único con permiso para leer el bucket privado
 // payment-receipts).
-import { createAdminClient, createClient } from "npm:@insforge/sdk";
+import { createAdminClient, createUserClient } from "./_shared/backend.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 function jsonResponse(body: unknown, status: number) {
@@ -24,12 +24,10 @@ const SIGNED_URL_TTL_SECONDS = 300;
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "GET") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
-  const client = createClient({ baseUrl, accessToken: userToken });
+  const client = createUserClient(userToken);
   const { data: userData } = await client.auth.getCurrentUser();
   if (!userData?.user?.id) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
@@ -49,7 +47,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   if (!membership) return jsonResponse({ error: { code: "NOT_A_MEMBER" } }, 403);
 
-  const admin = createAdminClient({ baseUrl, apiKey: Deno.env.get("API_KEY")! });
+  const admin = createAdminClient();
   const { data: message } = await admin.database
     .from("messages")
     .select("metadata, message_type")

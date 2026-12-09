@@ -6,7 +6,7 @@ declare const self: ServiceWorkerGlobalScope;
 // Precachea el shell de la app (HTML/JS/CSS/íconos) — vite-plugin-pwa
 // inyecta la lista real de archivos acá en build. Los datos del negocio
 // (reservas, conversaciones) nunca pasan por este cache: siempre van a
-// InsForge/compute service por red.
+// Supabase/compute service por red.
 precacheAndRoute(self.__WB_MANIFEST);
 
 self.skipWaiting();

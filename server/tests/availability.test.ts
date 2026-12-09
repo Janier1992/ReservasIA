@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 const businessProfile = {
   organization_id: "org-1",
@@ -13,10 +13,10 @@ const businessProfile = {
 
 let reservationsResponse: { data: unknown[]; error: null } = { data: [], error: null };
 
-vi.mock("../src/lib/insforge.js", () => {
+vi.mock("../src/lib/backend.js", () => {
   return {
-    get insforgeAdmin() {
-      return createInsforgeMock({
+    get backend() {
+      return createBackendMock({
         business_profiles: { data: businessProfile, error: null },
         business_hour_periods: {
           data: [{ organization_id: "org-1", day_of_week: 1, is_closed: false, opening_time: "09:00:00", closing_time: "11:00:00" }],

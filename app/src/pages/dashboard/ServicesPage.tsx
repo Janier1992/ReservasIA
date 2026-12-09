@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Trash2, UploadCloud, Pencil, Check, X } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useCurrentBusinessTheme } from "@/hooks/useBusinessTheme";
 import { Button } from "@/components/ui/button";
@@ -71,7 +71,7 @@ export function ServicesPage() {
     queryKey: ["services-page", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("services")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -86,7 +86,7 @@ export function ServicesPage() {
   const shown = usesMenuDays && menuFilter === "today" ? todayServices : services;
 
   async function setMenuDays(service: Service, days: number[] | null) {
-    const { error } = await insforge.database.from("services").update({ available_days: days }).eq("id", service.id);
+    const { error } = await supabase.from("services").update({ available_days: days }).eq("id", service.id);
     if (error) {
       toast.error(error.message);
       return;
@@ -104,7 +104,7 @@ export function ServicesPage() {
       toast.error("El precio debe ser un número mayor o igual a 0.");
       return;
     }
-    const { error } = await insforge.database.from("services").insert([
+    const { error } = await supabase.from("services").insert([
       {
         organization_id: currentOrganizationId,
         name: form.name.trim(),
@@ -125,7 +125,7 @@ export function ServicesPage() {
   /** Agotado hoy: el QR lo muestra agotado y no deja pedirlo; mañana vuelve solo. */
   async function toggleSoldOut(service: Service) {
     const soldOut = isSoldOut(service.sold_out_on, todayDate);
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("services")
       .update({ sold_out_on: soldOut ? null : todayDate })
       .eq("id", service.id);
@@ -150,12 +150,12 @@ export function ServicesPage() {
   }
 
   async function toggleActive(service: Service) {
-    await insforge.database.from("services").update({ is_active: !service.is_active }).eq("id", service.id);
+    await supabase.from("services").update({ is_active: !service.is_active }).eq("id", service.id);
     invalidate();
   }
 
   async function remove(service: Service) {
-    await insforge.database.from("services").delete().eq("id", service.id);
+    await supabase.from("services").delete().eq("id", service.id);
     invalidate();
   }
 
@@ -180,7 +180,7 @@ export function ServicesPage() {
       toast.error("El precio debe ser un número mayor o igual a 0.");
       return;
     }
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("services")
       .update({
         name: editForm.name.trim(),

@@ -4,7 +4,7 @@
 // functions/agent-preview.ts lo importa tal cual para que la vista previa
 // del panel use exactamente las mismas instrucciones que el agente real.
 // Si agregás un import acá, tiene que ser igual de autónomo.
-import type { InsForgeClient } from "@insforge/sdk";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { CORE_AGENT_RULES } from "./coreRules.js";
 import { businessTypeGuidance, businessTypeLabel } from "./businessTypes.js";
 import { businessMapsUrl } from "../../utils/location.js";
@@ -86,13 +86,13 @@ export interface AgentPromptData {
 
 /**
  * Lee de la base todo lo que el agente necesita saber del negocio (y del
- * cliente, si ya se conoce). Recibe el cliente de InsForge para que la usen
+ * cliente, si ya se conoce). Recibe el acceso a la base para que la usen
  * igual el server (cliente admin) y la vista previa del panel (cliente del
  * usuario, con RLS). Devuelve null si el negocio no terminó de configurarse
  * (falta la organización, el agente o el perfil).
  */
 export async function fetchAgentPromptData(
-  db: InsForgeClient,
+  db: { database: SupabaseClient },
   organizationId: string,
   customerId: string | null
 ): Promise<AgentPromptData | null> {

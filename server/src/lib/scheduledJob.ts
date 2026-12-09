@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { insforgeAdmin } from "./insforge.js";
+import { backend } from "./backend.js";
 import { logger } from "./logger.js";
 import { reportFailure } from "./alerts.js";
 
@@ -16,7 +16,7 @@ export const INSTANCE_ID = process.env.RAILWAY_REPLICA_ID || randomUUID();
  * instancia es el comportamiento de siempre.
  */
 export async function acquireLease(job: string, ttlMs: number): Promise<boolean> {
-  const { data, error } = await insforgeAdmin.database.rpc("acquire_scheduler_lease", {
+  const { data, error } = await backend.database.rpc("acquire_scheduler_lease", {
     p_job: job,
     p_holder: INSTANCE_ID,
     p_ttl_seconds: Math.max(1, Math.round(ttlMs / 1000))

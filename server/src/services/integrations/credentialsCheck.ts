@@ -1,4 +1,4 @@
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { reportCriticalFailure } from "../../lib/alerts.js";
 import { createScheduledJob } from "../../lib/scheduledJob.js";
@@ -8,7 +8,7 @@ import { credentialsKeyFingerprint, tryDecryptCredentials } from "../../lib/cred
  * Credenciales de integraciones (Telegram, WhatsApp/YCloud, Google) que el
  * server no puede descifrar: pasa cuando se cambia INTEGRATIONS_ENCRYPTION_KEY
  * después de guardarlas, o cuando el server (Railway) y las Edge Functions
- * (InsForge) tienen claves distintas. Antes, una sola fila ilegible hacía
+ * (Supabase) tienen claves distintas. Antes, una sola fila ilegible hacía
  * fallar a todas (p. ej. el Telegram de todos los negocios); ahora esa
  * integración se salta, queda en "Reconectar" en el panel y llega una alerta.
  */
@@ -58,7 +58,7 @@ export interface CredentialsCheckSummary {
  * la clave estuvo mal un rato y se corrige, nadie tiene que reconectar nada.
  */
 export async function checkIntegrationCredentials(): Promise<CredentialsCheckSummary> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("integrations")
     .select("id, organization_id, provider, status, credentials, metadata")
     .in("status", ["connected", "error"]);
@@ -77,7 +77,7 @@ export async function checkIntegrationCredentials(): Promise<CredentialsCheckSum
       if (row.status === "error" && markedUnreadable) {
         const rest = { ...metadata };
         delete rest.last_error;
-        await insforgeAdmin.database.from("integrations").update({ status: "connected", metadata: rest }).eq("id", row.id);
+        await backend.database.from("integrations").update({ status: "connected", metadata: rest }).eq("id", row.id);
         summary.restored++;
       }
       continue;
@@ -86,7 +86,7 @@ export async function checkIntegrationCredentials(): Promise<CredentialsCheckSum
     summary.unreadable++;
     unreadableRows.push({ provider: row.provider, organizationId: row.organization_id });
     if (row.status === "connected") {
-      await insforgeAdmin.database
+      await backend.database
         .from("integrations")
         .update({ status: "error", metadata: { ...metadata, last_error: CREDENTIALS_UNREADABLE } })
         .eq("id", row.id);

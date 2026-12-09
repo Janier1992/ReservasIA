@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 /**
  * Sincronización con Google Calendar (googleService): qué evento se crea,
@@ -41,10 +41,10 @@ vi.mock("googleapis", () => ({
   }
 }));
 
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -78,7 +78,7 @@ const reservation = (extra: Record<string, unknown> = {}) =>
   }) as never;
 
 function connectedBusiness(customerEmail: string | null = "laura@test.local") {
-  insforgeMockInstance = createInsforgeMock({
+  backendMockInstance = createBackendMock({
     integrations: { data: CONNECTED, error: null },
     organizations: { data: { timezone: "America/Bogota" }, error: null },
     customers: { data: { email: customerEmail, name: "Laura Gómez" }, error: null }
@@ -87,7 +87,7 @@ function connectedBusiness(customerEmail: string | null = "laura@test.local") {
 
 /** El upsert que guardó las credenciales en integrations (si hubo). */
 function savedIntegration(): Record<string, unknown> | undefined {
-  const calls = insforgeMockInstance.database.from.mock.results
+  const calls = backendMockInstance.database.from.mock.results
     .map((r) => r.value as { upsert: ReturnType<typeof vi.fn> })
     .flatMap((query) => query.upsert.mock.calls);
   return (calls.at(-1)?.[0] as Record<string, unknown>[] | undefined)?.[0];
@@ -103,9 +103,9 @@ describe("eventos de Google Calendar", () => {
   });
 
   it("no toca Google si el negocio no tiene el calendario conectado", async () => {
-    insforgeMockInstance = createInsforgeMock({ integrations: { data: { ...CONNECTED, status: "disconnected" }, error: null } });
+    backendMockInstance = createBackendMock({ integrations: { data: { ...CONNECTED, status: "disconnected" }, error: null } });
     expect(await createCalendarEvent(reservation())).toBeNull();
-    insforgeMockInstance = createInsforgeMock({ integrations: { data: null, error: null } });
+    backendMockInstance = createBackendMock({ integrations: { data: null, error: null } });
     expect(await createCalendarEvent(reservation())).toBeNull();
     expect(google.insert).not.toHaveBeenCalled();
   });
@@ -132,7 +132,7 @@ describe("eventos de Google Calendar", () => {
     const call = google.insert.mock.calls[0][0] as { sendUpdates: string; requestBody: { attendees?: unknown } };
     expect(call.sendUpdates).toBe("none");
     expect(call.requestBody.attendees).toBeUndefined();
-    expect(insforgeMockInstance.database.from).not.toHaveBeenCalledWith("customers");
+    expect(backendMockInstance.database.from).not.toHaveBeenCalledWith("customers");
   });
 
   it("sin correo del cliente, el evento queda solo en el calendario del negocio", async () => {
@@ -186,7 +186,7 @@ describe("conexión con Google vencida", () => {
 
   /** Lo que se guardó con .update en integrations (si se guardó algo). */
   function integrationUpdate(): Record<string, unknown> | undefined {
-    const calls = insforgeMockInstance.database.from.mock.results
+    const calls = backendMockInstance.database.from.mock.results
       .map((r) => r.value as { update: ReturnType<typeof vi.fn> })
       .flatMap((query) => query.update.mock.calls);
     return calls.at(-1)?.[0] as Record<string, unknown> | undefined;
@@ -220,7 +220,7 @@ describe("conexión con Google vencida", () => {
   });
 
   it("con la integración marcada para reconectar, no vuelve a intentar con Google", async () => {
-    insforgeMockInstance = createInsforgeMock({ integrations: { data: { ...CONNECTED, status: "error" }, error: null } });
+    backendMockInstance = createBackendMock({ integrations: { data: { ...CONNECTED, status: "error" }, error: null } });
     expect(await createCalendarEvent(reservation())).toBeNull();
     expect(google.insert).not.toHaveBeenCalled();
   });
@@ -229,7 +229,7 @@ describe("conexión con Google vencida", () => {
 describe("conexión con Google (callback de OAuth)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    insforgeMockInstance = createInsforgeMock({ integrations: { data: null, error: null } });
+    backendMockInstance = createBackendMock({ integrations: { data: null, error: null } });
   });
 
   it("guarda los tokens y el correo de la cuenta conectada para el negocio del state firmado", async () => {

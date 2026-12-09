@@ -4,12 +4,12 @@
 // compute service atiende cada bot conectado, por long-polling
 // (telegramPollingManager.ts) o, con TELEGRAM_MODE=webhook, registrándole su
 // webhook en menos de un minuto (telegramWebhookManager.ts).
-import { createAdminClient, createClient } from "npm:@insforge/sdk";
+import { createAdminClient, createUserClient } from "./_shared/backend.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 function jsonResponse(body: unknown, status: number) {
@@ -19,12 +19,10 @@ function jsonResponse(body: unknown, status: number) {
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
@@ -74,7 +72,7 @@ export default async function handler(req: Request): Promise<Response> {
     console.warn("telegram_connect_delete_webhook_failed", err);
   }
 
-  const admin = createAdminClient({ baseUrl, apiKey: Deno.env.get("API_KEY")! });
+  const admin = createAdminClient();
   const { error } = await admin.database.from("integrations").upsert(
     [
       {

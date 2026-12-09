@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 
 export interface BoardSettings {
@@ -23,7 +23,7 @@ export function useBoardSettings() {
     queryKey,
     enabled: !!currentOrganizationId,
     queryFn: async (): Promise<BoardSettings> => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("business_profiles")
         .select("wait_alert_minutes, display_hide_prices, display_hide_names")
         .eq("organization_id", currentOrganizationId)
@@ -35,7 +35,7 @@ export function useBoardSettings() {
   });
 
   async function save(next: BoardSettings): Promise<string | null> {
-    const { error } = await insforge.database.from("business_profiles").update(next).eq("organization_id", currentOrganizationId);
+    const { error } = await supabase.from("business_profiles").update(next).eq("organization_id", currentOrganizationId);
     if (error) return error.message ?? "No se pudieron guardar los ajustes.";
     queryClient.setQueryData(queryKey, next);
     return null;

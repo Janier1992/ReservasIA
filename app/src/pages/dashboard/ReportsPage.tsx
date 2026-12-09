@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { formatInTimeZone } from "date-fns-tz";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useCurrentBusinessTheme } from "@/hooks/useBusinessTheme";
 import { Button } from "@/components/ui/button";
@@ -101,7 +101,7 @@ export function ReportsPage() {
     queryKey: ["reports", currentOrganizationId, periodDays],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("reservations")
         .select("id, status, start_at, source, customer_name, services(name, price, currency), resources(name)")
         .eq("organization_id", currentOrganizationId)
@@ -119,7 +119,7 @@ export function ReportsPage() {
     queryKey: ["reports-cash", currentOrganizationId, periodDays],
     enabled: !!currentOrganizationId && cashEnabled,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("payments")
         .select("amount, currency")
         .eq("organization_id", currentOrganizationId)

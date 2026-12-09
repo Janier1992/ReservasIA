@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInsforgeMock, type TableResponse } from "./helpers/insforgeMock.js";
+import { createBackendMock, type TableResponse } from "./helpers/backendMock.js";
 
-let insforgeMockInstance = createInsforgeMock({});
+let backendMockInstance = createBackendMock({});
 
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
 const { createScheduledJob } = await import("../src/lib/scheduledJob.js");
 
 function useLease(response: TableResponse) {
-  insforgeMockInstance = createInsforgeMock({}, { acquire_scheduler_lease: response });
+  backendMockInstance = createBackendMock({}, { acquire_scheduler_lease: response });
 }
 
 describe("createScheduledJob", () => {
@@ -32,7 +32,7 @@ describe("createScheduledJob", () => {
   it("pide un turno un poco más corto que el intervalo", async () => {
     useLease({ data: true, error: null });
     await createScheduledJob("surveys", 900_000, async () => {}).tick();
-    expect(insforgeMockInstance.database.rpc).toHaveBeenCalledWith(
+    expect(backendMockInstance.database.rpc).toHaveBeenCalledWith(
       "acquire_scheduler_lease",
       expect.objectContaining({ p_job: "surveys", p_ttl_seconds: 810 })
     );

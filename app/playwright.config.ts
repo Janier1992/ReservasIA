@@ -2,12 +2,12 @@ import { defineConfig } from "@playwright/test";
 
 /**
  * Pruebas de punta a punta de la app compilada (npm run build) en un
- * navegador real. El servidor y InsForge se simulan en cada prueba
+ * navegador real. El servidor y Supabase se simulan en cada prueba
  * (page.route), así que no tocan datos reales. La compilación tiene que
  * usar las direcciones de e2e/fixtures.ts:
  *
- *   VITE_API_URL=https://api.e2e.test VITE_INSFORGE_URL=https://insforge.e2e.test \
- *   VITE_INSFORGE_ANON_KEY=e2e npm run build && npm run e2e
+ *   VITE_API_URL=https://api.e2e.test VITE_SUPABASE_URL=https://supabase.e2e.test \
+ *   VITE_SUPABASE_ANON_KEY=e2e npm run build && npm run e2e
  */
 export default defineConfig({
   testDir: "./e2e",

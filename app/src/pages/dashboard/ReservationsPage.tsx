@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarOff, Plus, Star, Trash2 } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { useCurrentBusinessTheme } from "@/hooks/useBusinessTheme";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,7 @@ export function ReservationsPage() {
     queryKey: ["services-all", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data } = await insforge.database.from("services").select("*").eq("organization_id", currentOrganizationId).eq("is_active", true);
+      const { data } = await supabase.from("services").select("*").eq("organization_id", currentOrganizationId).eq("is_active", true);
       return data ?? [];
     }
   });
@@ -59,7 +59,7 @@ export function ReservationsPage() {
     queryKey: ["resources-all", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data } = await insforge.database.from("resources").select("*").eq("organization_id", currentOrganizationId).eq("is_active", true);
+      const { data } = await supabase.from("resources").select("*").eq("organization_id", currentOrganizationId).eq("is_active", true);
       return data ?? [];
     }
   });
@@ -68,7 +68,7 @@ export function ReservationsPage() {
     queryKey: ["business-profile-capacity", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data } = await insforge.database
+      const { data } = await supabase
         .from("business_profiles")
         .select("capacity_total")
         .eq("organization_id", currentOrganizationId)
@@ -85,7 +85,7 @@ export function ReservationsPage() {
     queryKey: ["reservations-slot-occupancy", currentOrganizationId, capacityTotal],
     enabled: !!currentOrganizationId && capacityTotal !== null,
     queryFn: async () => {
-      const { data } = await insforge.database
+      const { data } = await supabase
         .from("reservations")
         .select("start_at, party_size")
         .eq("organization_id", currentOrganizationId)
@@ -108,7 +108,7 @@ export function ReservationsPage() {
     queryKey: ["reservations", currentOrganizationId, statusFilter],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      let query = insforge.database
+      let query = supabase
         .from("reservations")
         .select("*, customers(*), services(*), resources(*), customer_assets(label, asset_type)")
         .eq("organization_id", currentOrganizationId)
@@ -131,7 +131,7 @@ export function ReservationsPage() {
     queryKey: ["customer-assets-by-org", currentOrganizationId, customerIds],
     enabled: !!currentOrganizationId && !!assetDefinition && customerIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("customer_assets")
         .select("*")
         .eq("organization_id", currentOrganizationId)
@@ -148,9 +148,9 @@ export function ReservationsPage() {
     enabled: !!currentOrganizationId && cashEnabled && completedIds.length > 0,
     queryFn: async () => {
       const [paid, covered] = await Promise.all([
-        insforge.database.from("payments").select("reservation_id").eq("organization_id", currentOrganizationId).in("reservation_id", completedIds),
+        supabase.from("payments").select("reservation_id").eq("organization_id", currentOrganizationId).in("reservation_id", completedIds),
         plansEnabled
-          ? insforge.database
+          ? supabase
               .from("customer_plan_usages")
               .select("reservation_id, customer_plans(kind)")
               .eq("organization_id", currentOrganizationId)
@@ -172,7 +172,7 @@ export function ReservationsPage() {
     queryKey: ["reservations-surveys", currentOrganizationId, completedIds],
     enabled: !!currentOrganizationId && surveysEnabled && completedIds.length > 0,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("survey_requests")
         .select("reservation_id, rating")
         .eq("organization_id", currentOrganizationId)
@@ -193,7 +193,7 @@ export function ReservationsPage() {
   }
 
   async function updateReservation(id: string, patch: Partial<Pick<Reservation, "stage" | "asset_id">>, success?: string) {
-    const { error } = await insforge.database.from("reservations").update(patch).eq("id", id);
+    const { error } = await supabase.from("reservations").update(patch).eq("id", id);
     if (error) {
       toast.error("No se pudo actualizar la reserva.");
       return;
@@ -215,7 +215,7 @@ export function ReservationsPage() {
   }
 
   async function updateStatus(id: string, status: "completed" | "no_show") {
-    const { error } = await insforge.database.from("reservations").update({ status }).eq("id", id);
+    const { error } = await supabase.from("reservations").update({ status }).eq("id", id);
     if (error) {
       toast.error("No se pudo actualizar la reserva.");
       return;
@@ -224,7 +224,7 @@ export function ReservationsPage() {
   }
 
   async function cancel(id: string) {
-    const { error } = await insforge.database.rpc("cancel_reservation", { p_reservation_id: id });
+    const { error } = await supabase.rpc("cancel_reservation", { p_reservation_id: id });
     if (error) {
       toast.error(error.message);
       return;
@@ -234,7 +234,7 @@ export function ReservationsPage() {
   }
 
   async function confirmPayment(id: string) {
-    const { error } = await insforge.database.from("reservations").update({ payment_status: "paid" }).eq("id", id);
+    const { error } = await supabase.from("reservations").update({ payment_status: "paid" }).eq("id", id);
     if (error) {
       toast.error("No se pudo confirmar el pago.");
       return;
@@ -244,7 +244,7 @@ export function ReservationsPage() {
   }
 
   async function remove(id: string) {
-    const { error } = await insforge.database.from("reservations").delete().eq("id", id);
+    const { error } = await supabase.from("reservations").delete().eq("id", id);
     if (error) {
       toast.error(error.message);
       return;

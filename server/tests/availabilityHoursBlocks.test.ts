@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { vi } from "vitest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return createInsforgeMock({
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return createBackendMock({
       business_profiles: {
         data: {
           organization_id: "org-1",

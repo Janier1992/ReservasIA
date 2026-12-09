@@ -1,4 +1,5 @@
-import { insforge } from "./insforgeClient";
+import { FunctionsHttpError } from "@supabase/supabase-js";
+import { supabase } from "./supabaseClient";
 
 export class FunctionError extends Error {
   constructor(
@@ -9,21 +10,30 @@ export class FunctionError extends Error {
   }
 }
 
+type ErrorPayload = { error?: { code?: string; message?: string } };
+
 async function invoke<T>(slug: string, options?: { method?: "GET" | "POST"; body?: unknown }): Promise<T> {
-  const { data, error } = await insforge.functions.invoke<T>(slug, {
+  const { data, error } = await supabase.functions.invoke<T>(slug, {
     method: options?.method ?? "POST",
-    body: options?.body
+    body: options?.body as Record<string, unknown> | undefined
   });
 
   if (error) {
-    const message = (error as unknown as { message?: string })?.message ?? "Ocurrió un error inesperado.";
-    const code = (data as { error?: { code?: string } } | null)?.error?.code ?? "UNKNOWN_ERROR";
-    throw new FunctionError(code, message);
+    // Las funciones responden {"error": {code, message}} con un estado de error:
+    // supabase-js lo deja en la respuesta original (error.context).
+    let payload: ErrorPayload | null = null;
+    if (error instanceof FunctionsHttpError) {
+      payload = (await (error.context as Response).json().catch(() => null)) as ErrorPayload | null;
+    }
+    throw new FunctionError(
+      payload?.error?.code ?? "UNKNOWN_ERROR",
+      payload?.error?.message ?? (error as { message?: string }).message ?? "Ocurrió un error inesperado."
+    );
   }
 
-  const payload = data as unknown as { error?: { code: string; message: string } };
+  const payload = data as unknown as ErrorPayload;
   if (payload?.error) {
-    throw new FunctionError(payload.error.code, payload.error.message);
+    throw new FunctionError(payload.error.code ?? "UNKNOWN_ERROR", payload.error.message ?? "Ocurrió un error inesperado.");
   }
 
   return data as T;

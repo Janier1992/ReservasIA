@@ -68,7 +68,7 @@ export function RegisterPage() {
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="otp">Código de verificación</Label>
-            <Input id="otp" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="123456" maxLength={6} />
+            <Input id="otp" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="123456" maxLength={10} />
           </div>
           <Button className="w-full" onClick={onVerify} disabled={verifying}>
             {verifying ? "Verificando..." : "Verificar y continuar"}

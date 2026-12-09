@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CalendarDays, MessageCircle, Send } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { functionsClient } from "@/lib/functionsClient";
 import { env } from "@/lib/env";
 import { useOrganization } from "@/hooks/useOrganization";
@@ -40,7 +40,7 @@ export function IntegrationsPage() {
     queryKey: ["integrations-status", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("integrations")
         .select("provider, status, metadata, connected_at")
         .eq("organization_id", currentOrganizationId);

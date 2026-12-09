@@ -8,14 +8,14 @@
 //
 // Uso: npx tsx server/scripts/backfillEncryptIntegrationCredentials.ts
 import { decryptCredentials, encryptCredentials } from "../src/lib/credentialsCrypto.js";
-import { insforgeAdmin } from "../src/lib/insforge.js";
+import { backend } from "../src/lib/backend.js";
 
 function isAlreadyEncrypted(value: unknown): boolean {
   return !!value && typeof value === "object" && (value as Record<string, unknown>)._enc === "v1";
 }
 
 async function main() {
-  const { data, error } = await insforgeAdmin.database.from("integrations").select("id, organization_id, provider, credentials");
+  const { data, error } = await backend.database.from("integrations").select("id, organization_id, provider, credentials");
   if (error) throw new Error(`No se pudieron leer las integraciones: ${JSON.stringify(error)}`);
 
   const rows = (data ?? []) as { id: string; organization_id: string; provider: string; credentials: Record<string, unknown> | null }[];
@@ -37,7 +37,7 @@ async function main() {
     // decryptCredentials tolera texto plano devolviéndolo tal cual: acá sirve
     // para normalizar el tipo antes de volver a cifrar.
     const plaintext = decryptCredentials(row.credentials);
-    const { error: updateError } = await insforgeAdmin.database
+    const { error: updateError } = await backend.database
       .from("integrations")
       .update({ credentials: encryptCredentials(plaintext) })
       .eq("id", row.id);

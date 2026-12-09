@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,7 +42,7 @@ export function CashPage() {
     enabled: !!currentOrganizationId && !!date,
     queryFn: async () => {
       const { from, to } = zonedDayRange(date, timezone);
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("payments")
         .select("*, customers(name), services(name)")
         .eq("organization_id", currentOrganizationId)
@@ -62,7 +62,7 @@ export function CashPage() {
 
   async function remove(payment: Payment) {
     if (!window.confirm(`¿Borrar la venta de ${formatCurrency(payment.amount, payment.currency)}?`)) return;
-    const { error } = await insforge.database.from("payments").delete().eq("id", payment.id);
+    const { error } = await supabase.from("payments").delete().eq("id", payment.id);
     if (error) {
       toast.error(error.message);
       return;

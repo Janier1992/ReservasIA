@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Star } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,7 +43,7 @@ export function SurveysPage() {
     queryKey: ["business-profile", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database.from("business_profiles").select("*").eq("organization_id", currentOrganizationId).single();
+      const { data, error } = await supabase.from("business_profiles").select("*").eq("organization_id", currentOrganizationId).single();
       if (error) throw error;
       return data as BusinessProfile;
     }
@@ -63,7 +63,7 @@ export function SurveysPage() {
     enabled: !!currentOrganizationId,
     queryFn: async () => {
       const since = new Date(Date.now() - Number(period) * 86_400_000).toISOString();
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("survey_requests")
         .select("*, customers(name, phone)")
         .eq("organization_id", currentOrganizationId)
@@ -85,7 +85,7 @@ export function SurveysPage() {
       toast.error("El enlace de reseñas tiene que empezar con https://");
       return;
     }
-    const { error } = await insforge.database
+    const { error } = await supabase
       .from("business_profiles")
       .update({ review_url: url || null, survey_auto_send: autoSend })
       .eq("organization_id", currentOrganizationId);

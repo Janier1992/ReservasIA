@@ -7,16 +7,16 @@
 // subscription_payments con una referencia única; la confirma el webhook
 // del compute service (POST /api/webhooks/wompi) cuando Wompi avisa.
 //
-// Secretos de InsForge: WOMPI_PUBLIC_KEY, WOMPI_INTEGRITY_SECRET y APP_URL
+// Secretos de las funciones de Supabase: WOMPI_PUBLIC_KEY, WOMPI_INTEGRITY_SECRET y APP_URL
 // (para volver al panel). Sin las dos primeras responde 503 y el panel
 // sigue ofreciendo solo el pago manual por Nequi.
-import { createAdminClient, createClient } from "npm:@insforge/sdk";
+import { createAdminClient, createUserClient } from "./_shared/backend.ts";
 import { PAYMENT_OPTIONS, paymentOptionNote, withVat } from "../app/src/lib/pricing.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 const CHECKOUT_URL = "https://checkout.wompi.co/p/";
@@ -36,12 +36,10 @@ async function integritySignature(reference: string, amountInCents: number, secr
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
@@ -77,7 +75,7 @@ export default async function handler(req: Request): Promise<Response> {
   const amountInCents = amount * 100;
   const reference = `RIA-${crypto.randomUUID()}`;
 
-  const admin = createAdminClient({ baseUrl, apiKey: Deno.env.get("API_KEY")! });
+  const admin = createAdminClient();
   const { error: insertError } = await admin.database.from("subscription_payments").insert([
     {
       organization_id: body.organization_id,

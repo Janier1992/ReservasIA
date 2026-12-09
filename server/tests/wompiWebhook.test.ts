@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 /**
  * Webhook de Wompi: solo con la firma válida se aplica el pago; la base
@@ -15,10 +15,10 @@ vi.mock("../src/lib/mailer.js", () => ({ sendEmail: (...args: unknown[]) => send
 const alertMock = vi.fn();
 vi.mock("../src/lib/alerts.js", () => ({ reportFailure: vi.fn(), reportCriticalFailure: (...args: unknown[]) => alertMock(...args) }));
 
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -39,7 +39,7 @@ function signedEvent(transaction: Record<string, unknown>, secret = "test_events
 const approved = { id: "tx-1", status: "APPROVED", reference: "RIA-abc", amount_in_cents: 17_850_000, payment_method_type: "NEQUI" };
 
 function mockDb(rpcResult: Record<string, unknown>) {
-  insforgeMockInstance = createInsforgeMock(
+  backendMockInstance = createBackendMock(
     {
       business_profiles: { data: { name: "Barbería A", email: "dueno@test.local" }, error: null },
       subscription_payments: { data: { amount: 178_500, note: "Mensualidad (1 mes)", paid_at: "2026-11-29T15:00:00.000Z" }, error: null }
@@ -67,7 +67,7 @@ describe("webhook de Wompi", () => {
     const res = await request(createApp()).post("/api/webhooks/wompi").send(signedEvent(approved));
     expect(res.status).toBe(200);
     expect(res.body.outcome).toBe("confirmed");
-    expect(insforgeMockInstance.database.rpc).toHaveBeenCalledWith("apply_online_subscription_payment", {
+    expect(backendMockInstance.database.rpc).toHaveBeenCalledWith("apply_online_subscription_payment", {
       p_reference: "RIA-abc",
       p_transaction_id: "tx-1",
       p_status: "APPROVED",
@@ -87,13 +87,13 @@ describe("webhook de Wompi", () => {
   it("una firma falsa no toca la base", async () => {
     const res = await request(createApp()).post("/api/webhooks/wompi").send(signedEvent(approved, "secreto_falso"));
     expect(res.status).toBe(401);
-    expect(insforgeMockInstance.database.rpc).not.toHaveBeenCalled();
+    expect(backendMockInstance.database.rpc).not.toHaveBeenCalled();
   });
 
   it("un evento pendiente se ignora: llega otro aviso con el estado final", async () => {
     const res = await request(createApp()).post("/api/webhooks/wompi").send(signedEvent({ ...approved, status: "PENDING" }));
     expect(res.body.outcome).toBe("ignored");
-    expect(insforgeMockInstance.database.rpc).not.toHaveBeenCalled();
+    expect(backendMockInstance.database.rpc).not.toHaveBeenCalled();
   });
 
   it("un reintento de Wompi responde 200 sin volver a avisar", async () => {
@@ -115,7 +115,7 @@ describe("webhook de Wompi", () => {
     const res = await request(createApp()).post("/api/webhooks/wompi").send(signedEvent(approved, "test_events_secret", "test"));
     expect(res.status).toBe(200);
     expect(res.body.outcome).toBe("ignored_test");
-    expect(insforgeMockInstance.database.rpc).not.toHaveBeenCalled();
+    expect(backendMockInstance.database.rpc).not.toHaveBeenCalled();
     expect(sendEmailMock).not.toHaveBeenCalled();
   });
 
@@ -123,11 +123,11 @@ describe("webhook de Wompi", () => {
     env.WOMPI_ACCEPT_TEST_EVENTS = true;
     const res = await request(createApp()).post("/api/webhooks/wompi").send(signedEvent(approved, "test_events_secret", "test"));
     expect(res.body.outcome).toBe("confirmed");
-    expect(insforgeMockInstance.database.rpc).toHaveBeenCalledTimes(1);
+    expect(backendMockInstance.database.rpc).toHaveBeenCalledTimes(1);
   });
 
   it("si la base falla responde 500 para que Wompi reintente", async () => {
-    insforgeMockInstance = createInsforgeMock({}, { apply_online_subscription_payment: { data: null, error: { message: "timeout" } } });
+    backendMockInstance = createBackendMock({}, { apply_online_subscription_payment: { data: null, error: { message: "timeout" } } });
     const res = await request(createApp()).post("/api/webhooks/wompi").send(signedEvent(approved));
     expect(res.status).toBe(500);
   });

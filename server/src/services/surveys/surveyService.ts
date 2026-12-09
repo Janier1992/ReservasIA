@@ -1,5 +1,5 @@
 import { env } from "../../config/env.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import { loadConnectedTelegramBotToken, sendTelegramMessage } from "../telegram/telegramService.js";
 import { sendWhatsAppMessage } from "../whatsapp/whatsappSender.js";
@@ -51,7 +51,7 @@ export function surveyLink(token: string): string {
  * libre, y esas quedan para pedirlas a mano desde el panel).
  */
 export async function findSurveyCandidates(now = new Date()): Promise<SurveyCandidate[]> {
-  const { data: completed, error } = await insforgeAdmin.database
+  const { data: completed, error } = await backend.database
     .from("reservations")
     .select("id, organization_id, customer_id, conversation_id, customer_name, customers(name, phone)")
     .eq("status", "completed")
@@ -68,12 +68,12 @@ export async function findSurveyCandidates(now = new Date()): Promise<SurveyCand
 
   const orgIds = [...new Set(rows.map((r) => r.organization_id))];
   const [orgs, profiles, existing] = await Promise.all([
-    insforgeAdmin.database.from("organizations").select("id, status, disabled_modules").in("id", orgIds),
-    insforgeAdmin.database.from("business_profiles").select("organization_id, name, survey_auto_send").in("organization_id", orgIds),
+    backend.database.from("organizations").select("id, status, disabled_modules").in("id", orgIds),
+    backend.database.from("business_profiles").select("organization_id, name, survey_auto_send").in("organization_id", orgIds),
     // Encuestas recientes de estos clientes: cubre la de esta misma reserva
     // y la de otra atención del mismo día (que se pidió en una corrida
     // anterior). La restricción única por reserva sigue siendo la garantía.
-    insforgeAdmin.database
+    backend.database
       .from("survey_requests")
       .select("organization_id, customer_id, reservation_id")
       .in("customer_id", [...new Set(rows.map((r) => r.customer_id))])
@@ -103,7 +103,7 @@ export async function findSurveyCandidates(now = new Date()): Promise<SurveyCand
   const whatsappConversations = eligible.filter((r) => !r.customers!.phone!.startsWith(TELEGRAM_PREFIX) && r.conversation_id).map((r) => r.conversation_id!);
   const openWindow = new Set<string>();
   if (whatsappConversations.length > 0) {
-    const { data: recent } = await insforgeAdmin.database
+    const { data: recent } = await backend.database
       .from("messages")
       .select("conversation_id")
       .in("conversation_id", whatsappConversations)
@@ -143,7 +143,7 @@ export async function findSurveyCandidates(now = new Date()): Promise<SurveyCand
  * encuesta queda sin `sent_at` y el negocio puede pedirla a mano.
  */
 async function sendOne(c: SurveyCandidate): Promise<boolean> {
-  const { data: created, error } = await insforgeAdmin.database
+  const { data: created, error } = await backend.database
     .from("survey_requests")
     .insert([{ organization_id: c.organizationId, reservation_id: c.reservationId, customer_id: c.customerId }])
     .select("id, token")
@@ -165,13 +165,13 @@ async function sendOne(c: SurveyCandidate): Promise<boolean> {
     return false;
   }
 
-  await insforgeAdmin.database
+  await backend.database
     .from("survey_requests")
     .update({ sent_via: c.channel === "telegram" ? "auto_telegram" : "auto_whatsapp", sent_at: new Date().toISOString() })
     .eq("id", id);
   if (c.conversationId) {
     // Queda en el Inbox y en el historial del agente, por si el cliente contesta.
-    await insforgeAdmin.database
+    await backend.database
       .from("messages")
       .insert([{ organization_id: c.organizationId, conversation_id: c.conversationId, role: "assistant", content: text }]);
   }

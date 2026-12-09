@@ -32,7 +32,7 @@ function GoogleIcon() {
   );
 }
 
-/** Botones "Continuar con…" para los proveedores de OAuth habilitados en InsForge (ver getPublicAuthConfig). */
+/** Botones "Continuar con…" para los proveedores de OAuth habilitados en Supabase Auth (ver getOAuthProviders). */
 export function OAuthButtons() {
   const { getOAuthProviders, signInWithOAuth } = useAuth();
   const [providers, setProviders] = useState<string[]>([]);

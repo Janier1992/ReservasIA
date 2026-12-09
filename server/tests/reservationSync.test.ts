@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInsforgeMock, type TableResponse } from "./helpers/insforgeMock.js";
+import { createBackendMock, type TableResponse } from "./helpers/backendMock.js";
 
 const sendReservationEmailMock = vi.fn();
 const createCalendarEventMock = vi.fn();
@@ -15,10 +15,10 @@ vi.mock("../src/services/google/googleService.js", () => ({
 }));
 vi.mock("../src/services/notifications/pushService.js", () => ({ notifyNewReservation: vi.fn() }));
 
-let insforgeMockInstance = createInsforgeMock({});
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = createBackendMock({});
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -41,7 +41,7 @@ const claimed = (id: string) => ({ data: [{ id }], error: null });
 const notClaimed = { data: [], error: null };
 
 function useDatabase(reservations: TableResponse, rpc: Record<string, TableResponse> = {}) {
-  insforgeMockInstance = createInsforgeMock({ reservations }, rpc);
+  backendMockInstance = createBackendMock({ reservations }, rpc);
 }
 
 const input = {

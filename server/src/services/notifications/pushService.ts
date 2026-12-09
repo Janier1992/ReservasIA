@@ -1,6 +1,6 @@
 import webpush from "web-push";
 import { env } from "../../config/env.js";
-import { insforgeAdmin } from "../../lib/insforge.js";
+import { backend } from "../../lib/backend.js";
 import { logger } from "../../lib/logger.js";
 import type { Reservation } from "../../types/domain.js";
 
@@ -18,7 +18,7 @@ interface PushSubscriptionRow {
 }
 
 async function loadSubscriptions(organizationId: string): Promise<PushSubscriptionRow[]> {
-  const { data, error } = await insforgeAdmin.database
+  const { data, error } = await backend.database
     .from("push_subscriptions")
     .select("id, endpoint, p256dh, auth")
     .eq("organization_id", organizationId);
@@ -30,7 +30,7 @@ async function loadSubscriptions(organizationId: string): Promise<PushSubscripti
 }
 
 async function removeSubscription(id: string): Promise<void> {
-  await insforgeAdmin.database.from("push_subscriptions").delete().eq("id", id);
+  await backend.database.from("push_subscriptions").delete().eq("id", id);
 }
 
 interface WebPushError {

@@ -8,7 +8,7 @@
 // 20260923120000_subscription-payments.sql; la policy queda documentando
 // la intención pero esta función es la que realmente escribe). Después
 // registra el reporte de pago y avisa a soporte por correo.
-import { createAdminClient, createClient } from "npm:@insforge/sdk";
+import { createAdminClient, createUserClient } from "./_shared/backend.ts";
 import { sendEmail } from "./_shared/mailer.ts";
 
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
@@ -22,7 +22,7 @@ const ALLOWED_MIME_EXTENSIONS: Record<string, string> = {
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization"
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
 function jsonResponse(body: unknown, status: number) {
@@ -34,12 +34,10 @@ const SUPPORT_EMAIL = "synflow.ia@gmail.com";
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (req.method !== "POST") return jsonResponse({ error: { code: "METHOD_NOT_ALLOWED" } }, 405);
-
-  const baseUrl = Deno.env.get("INSFORGE_BASE_URL")!;
   const userToken = req.headers.get("Authorization")?.replace("Bearer ", "") ?? null;
   if (!userToken) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
-  const userClient = createClient({ baseUrl, accessToken: userToken });
+  const userClient = createUserClient(userToken);
   const { data: userData } = await userClient.auth.getCurrentUser();
   if (!userData?.user?.id) return jsonResponse({ error: { code: "UNAUTHENTICATED" } }, 401);
 
@@ -84,7 +82,7 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: { code: "FORBIDDEN" } }, 403);
   }
 
-  const admin = createAdminClient({ baseUrl, apiKey: Deno.env.get("API_KEY")! });
+  const admin = createAdminClient();
 
   // Bucket privado: lo sube la clave admin, no el navegador directo (ver
   // comentario del encabezado de este archivo).
@@ -123,7 +121,7 @@ export default async function handler(req: Request): Promise<Response> {
     .maybeSingle();
 
   try {
-    await sendEmail(admin, {
+    await sendEmail({
       to: SUPPORT_EMAIL,
       subject: `Nuevo pago reportado: ${profile?.name ?? organizationId}`,
       html: `<p>El negocio <strong>${profile?.name ?? organizationId}</strong> reportó un pago de suscripción.</p>

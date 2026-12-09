@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "./useAuth";
 
 interface SupportStaffInfo {
@@ -20,7 +20,7 @@ export function useSupportStaff(): SupportStaffInfo & { isLoading: boolean } {
     queryKey: ["support-staff-self", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("support_staff")
         .select("role, active")
         .eq("user_id", user!.id)

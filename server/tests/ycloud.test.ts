@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import { createInsforgeMock } from "./helpers/insforgeMock.js";
+import { createBackendMock } from "./helpers/backendMock.js";
 
 const runAgentTurnMock = vi.fn();
 vi.mock("../src/services/agent/agentRuntime.js", async (importOriginal) => ({
@@ -12,7 +12,7 @@ vi.mock("../src/services/agent/agentRuntime.js", async (importOriginal) => ({
 const ORG = "11111111-1111-4111-8111-111111111111";
 const SECRET = "whsec_test";
 
-const freshInsforgeMockResponses: Parameters<typeof createInsforgeMock>[0] = {
+const freshBackendMockResponses: Parameters<typeof createBackendMock>[0] = {
     integrations: {
       data: { status: "connected", credentials: { api_key: "key-1", webhook_secret: SECRET }, metadata: { phone_number: "+573000000000" } },
       error: null
@@ -29,14 +29,14 @@ const freshInsforgeMockResponses: Parameters<typeof createInsforgeMock>[0] = {
     messages: { data: null, error: null }
 };
 
-function freshInsforgeMock() {
-  return createInsforgeMock(freshInsforgeMockResponses);
+function freshBackendMock() {
+  return createBackendMock(freshBackendMockResponses);
 }
 
-let insforgeMockInstance = freshInsforgeMock();
-vi.mock("../src/lib/insforge.js", () => ({
-  get insforgeAdmin() {
-    return insforgeMockInstance;
+let backendMockInstance = freshBackendMock();
+vi.mock("../src/lib/backend.js", () => ({
+  get backend() {
+    return backendMockInstance;
   }
 }));
 
@@ -50,7 +50,7 @@ function sign(body: string, secret = SECRET, t = Math.floor(Date.now() / 1000)):
 
 /** Lo que se insertó en una tabla del mock (todas las llamadas a .insert). */
 function insertedInto(table: string): Record<string, unknown>[] {
-  const from = insforgeMockInstance.database.from as unknown as { mock: { calls: [string][]; results: { value: { insert: { mock: { calls: unknown[][] } } } }[] } };
+  const from = backendMockInstance.database.from as unknown as { mock: { calls: [string][]; results: { value: { insert: { mock: { calls: unknown[][] } } } }[] } };
   return from.mock.calls.flatMap(([t], i) => (t === table ? from.mock.results[i].value.insert.mock.calls.flatMap((c) => c[0] as Record<string, unknown>[]) : []));
 }
 
@@ -109,7 +109,7 @@ describe("POST /api/webhooks/ycloud/:organizationId", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    insforgeMockInstance = freshInsforgeMock();
+    backendMockInstance = freshBackendMock();
     runAgentTurnMock.mockResolvedValue({ reply: "¡Claro! ¿A qué hora?", roundsUsed: 1 });
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ id: "out-1", wamid: "wamid.OUT1", status: "accepted" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -151,8 +151,8 @@ describe("POST /api/webhooks/ycloud/:organizationId", () => {
 
   it("'Avisame por WhatsApp' de la página de reservas: vincula el chat y confirma la cita, sin pasar por el agente", async () => {
     const future = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
-    insforgeMockInstance = createInsforgeMock({
-      ...freshInsforgeMockResponses,
+    backendMockInstance = createBackendMock({
+      ...freshBackendMockResponses,
       walk_ins: { data: null, error: null },
       reservations: {
         data: { id: "res-1", customer_name: "Laura Gómez", status: "confirmed", start_at: future, services: { name: "Corte" }, customers: null },
@@ -172,7 +172,7 @@ describe("POST /api/webhooks/ycloud/:organizationId", () => {
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(runAgentTurnMock).not.toHaveBeenCalled();
-    const from = insforgeMockInstance.database.from as unknown as { mock: { calls: [string][]; results: { value: Record<string, { mock: { calls: unknown[][] } }> }[] } };
+    const from = backendMockInstance.database.from as unknown as { mock: { calls: [string][]; results: { value: Record<string, { mock: { calls: unknown[][] } }> }[] } };
     const reservationUpdates = from.mock.calls.flatMap(([t], i) => (t === "reservations" ? from.mock.results[i].value.update.mock.calls.map((c) => c[0]) : []));
     expect(reservationUpdates).toContainEqual({ notify_channel: "whatsapp", notify_identity: "+573001112233" });
     const sent = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string);

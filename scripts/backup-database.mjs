@@ -1,21 +1,22 @@
 #!/usr/bin/env node
-// Copia de seguridad semanal de la base de InsForge (la usa el workflow
-// "Backup database"). El plan gratis de InsForge no hace copias automáticas:
-// esto exporta esquema y datos con la misma API que `insforge db export`,
-// cifra el resultado (ver backup-crypto.mjs) y lo deja en un archivo .rbk.
+// Copia de seguridad semanal de la base de Supabase (la usa el workflow
+// "Backup database"). Exporta con pg_dump el esquema y los datos de public
+// (los negocios) y auth (los usuarios, con sus contraseñas cifradas), cifra
+// el resultado (ver backup-crypto.mjs) y lo deja en un archivo .rbk.
 // El contenido nunca se imprime: tiene datos personales de los clientes.
 //
-// Uso: INSFORGE_URL=... INSFORGE_API_KEY=... BACKUP_PASSPHRASE=... node scripts/backup-database.mjs <salida.rbk>
+// Uso: SUPABASE_DB_URL=... BACKUP_PASSPHRASE=... node scripts/backup-database.mjs <salida.rbk>
+// pg_dump tiene que ser de la misma versión mayor que la base, o más nueva.
+import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { MIN_PASSPHRASE_LENGTH, encryptBackup } from "./backup-crypto.mjs";
 
-const baseUrl = (process.env.INSFORGE_URL ?? "").replace(/\/+$/, "");
-const apiKey = process.env.INSFORGE_API_KEY ?? "";
+const dbUrl = process.env.SUPABASE_DB_URL ?? "";
 const passphrase = process.env.BACKUP_PASSPHRASE ?? "";
 const output = process.argv[2];
 
-if (!baseUrl || !apiKey) {
-  console.error("Faltan INSFORGE_URL o INSFORGE_API_KEY.");
+if (!dbUrl) {
+  console.error("Falta SUPABASE_DB_URL.");
   process.exit(1);
 }
 if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
@@ -30,34 +31,17 @@ if (!output) {
   process.exit(1);
 }
 
-const res = await fetch(`${baseUrl}/api/database/advance/export`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-  body: JSON.stringify({
-    format: "sql",
-    includeData: true,
-    includeFunctions: true,
-    includeSequences: true,
-    includeViews: true
-  })
-});
-if (!res.ok) {
-  // Solo el código: el cuerpo de un error podría traer fragmentos de datos.
-  console.error(`InsForge no devolvió la exportación: ${res.status} ${res.statusText}`);
-  process.exit(1);
-}
-
-const raw = await res.text();
-let sql = raw;
-let tables = null;
+let sql;
 try {
-  const parsed = JSON.parse(raw);
-  if (typeof parsed.content === "string") {
-    sql = parsed.content;
-    tables = Array.isArray(parsed.tables) ? parsed.tables : null;
-  }
-} catch {
-  // Ya vino como SQL plano.
+  sql = execFileSync("pg_dump", ["--dbname", dbUrl, "--schema=public", "--schema=auth", "--no-owner", "--no-privileges"], {
+    encoding: "utf8",
+    maxBuffer: 512 * 1024 * 1024,
+    // stderr a la consola (errores de conexión o de versión), stdout se queda acá.
+    stdio: ["ignore", "pipe", "inherit"]
+  });
+} catch (err) {
+  console.error(`pg_dump falló (código ${err.status ?? "?"}); no se guarda ninguna copia.`);
+  process.exit(1);
 }
 
 // Una exportación vacía o sin tablas no es una copia: mejor fallar y que se note.
@@ -68,5 +52,5 @@ if (!/create table/i.test(sql)) {
 
 const file = encryptBackup(sql, passphrase);
 writeFileSync(output, file);
-const tableInfo = tables ? `${tables.length} tablas` : "tablas sin contar";
-console.log(`Copia lista: ${output} (${tableInfo}, ${(sql.length / 1024).toFixed(0)} KB de SQL, ${(file.length / 1024).toFixed(0)} KB cifrada).`);
+const tableCount = (sql.match(/^CREATE TABLE /gm) ?? []).length;
+console.log(`Copia lista: ${output} (${tableCount} tablas, ${(sql.length / 1024).toFixed(0)} KB de SQL, ${(file.length / 1024).toFixed(0)} KB cifrada).`);

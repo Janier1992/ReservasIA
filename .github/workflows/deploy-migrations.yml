@@ -1,9 +1,11 @@
 name: Deploy database migrations
 
-# Aplica en InsForge las migraciones nuevas de migrations/, sin terminal:
-# Actions → Deploy database migrations → Run workflow. Por defecto solo
-# muestra cuáles se aplicarían; marcar "aplicar" para aplicarlas. Usa los
-# mismos secretos que "Deploy Edge Functions" (INSFORGE_URL e INSFORGE_API_KEY).
+# Aplica en Supabase las migraciones nuevas de supabase/migrations/, sin
+# terminal: Actions → Deploy database migrations → Run workflow. Por defecto
+# solo muestra cuáles se aplicarían; marcar "aplicar" para aplicarlas.
+# Necesita el secreto SUPABASE_DB_URL: la cadena de conexión "Session pooler"
+# del proyecto (Connect → Session pooler, con la contraseña de la base). La
+# conexión directa de Supabase es solo IPv6 y los runners de GitHub no la alcanzan.
 on:
   workflow_dispatch:
     inputs:
@@ -11,10 +13,6 @@ on:
         description: "Aplicar las migraciones (sin marcar, solo muestra cuáles faltan)"
         type: boolean
         default: false
-      desde:
-        description: "Solo si InsForge no tiene historial: primera migración a aplicar (ej. 20261028090000)"
-        required: false
-        default: ""
 
 concurrency:
   group: deploy-migrations
@@ -25,22 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 20
-      - name: Migraciones en InsForge
+      - name: Migraciones en Supabase
         # inputs.aplicar (no github.event.inputs.aplicar): con el evento crudo,
-        # un booleano tildado en el formulario de "Run workflow" seguía
-        # llegando vacío acá y el script corría siempre en modo "solo
-        # mostrar" (reportado 2026-10-30: dos corridas con el check marcado,
-        # ninguna aplicó nada).
+        # un booleano tildado en el formulario llegaba vacío (2026-10-30).
         env:
-          INSFORGE_URL: ${{ secrets.INSFORGE_URL }}
-          INSFORGE_API_KEY: ${{ secrets.INSFORGE_API_KEY }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           APPLY: ${{ inputs.aplicar }}
-          SINCE: ${{ inputs.desde }}
         run: |
-          set --
-          if [ "$APPLY" = "true" ]; then set -- "$@" --apply; fi
-          if [ -n "$SINCE" ]; then set -- "$@" --since "$SINCE"; fi
-          node scripts/deploy-migrations-api.mjs "$@"
+          if [ "$APPLY" = "true" ]; then scripts/deploy-migrations.sh --apply; else scripts/deploy-migrations.sh; fi

@@ -1,11 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
- * El correo sale por Brevo cuando está configurado y, si no, por InsForge.
- * fetch y InsForge se reemplazan por dobles: nunca se manda un correo real.
+ * El correo sale por Brevo cuando está configurado; sin Brevo no sale y se
+ * informa. fetch se reemplaza por un doble: nunca se manda un correo real.
  */
-const insforgeSend = vi.fn();
-vi.mock("../src/lib/insforge.js", () => ({ insforgeAdmin: { emails: { send: (o: never) => insforgeSend(o) } } }));
 
 async function loadMailer(vars: Record<string, string>) {
   vi.resetModules();
@@ -39,7 +37,6 @@ describe("envío de correos", () => {
       htmlContent: "<p>Hola</p>",
       replyTo: { email: "negocio@test.local" }
     });
-    expect(insforgeSend).not.toHaveBeenCalled();
   });
 
   it("si Brevo rechaza el envío, devuelve el motivo sin el correo del cliente", async () => {
@@ -60,18 +57,15 @@ describe("envío de correos", () => {
     expect(await sendEmail(email)).toEqual({ ok: false, provider: "brevo", error: "timeout" });
   });
 
-  it("sin Brevo, sigue usando InsForge", async () => {
-    insforgeSend.mockResolvedValue({ data: {}, error: null });
+  it("sin Brevo, no manda nada y lo informa", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
     const { sendEmail, activeMailProvider } = await loadMailer({ BREVO_API_KEY: "", MAIL_FROM_EMAIL: "" });
 
-    expect(activeMailProvider()).toBe("insforge");
-    expect(await sendEmail(email)).toEqual({ ok: true, provider: "insforge" });
-    expect(insforgeSend).toHaveBeenCalledWith(email);
-  });
-
-  it("si InsForge no envía, lo informa", async () => {
-    insforgeSend.mockResolvedValue({ data: null, error: { message: "Email sending is not enabled" } });
-    const { sendEmail } = await loadMailer({ BREVO_API_KEY: "", MAIL_FROM_EMAIL: "" });
-    expect(await sendEmail(email)).toEqual({ ok: false, provider: "insforge", error: "Email sending is not enabled" });
+    expect(activeMailProvider()).toBe("none");
+    const result = await sendEmail(email);
+    expect(result).toMatchObject({ ok: false, provider: "none" });
+    expect(result.error).toMatch(/BREVO_API_KEY/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

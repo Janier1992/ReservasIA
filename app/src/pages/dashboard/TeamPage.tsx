@@ -2,8 +2,10 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { UserPlus, X } from "lucide-react";
-import { insforge } from "@/lib/insforgeClient";
+import { supabase } from "@/lib/supabaseClient";
 import { useOrganization } from "@/hooks/useOrganization";
+import { useAuth } from "@/hooks/useAuth";
+import { functionsClient } from "@/lib/functionsClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +33,8 @@ interface InviteRow {
 }
 
 export function TeamPage() {
-  const { currentOrganizationId, currentRole, memberships } = useOrganization();
+  const { currentOrganizationId, currentRole } = useOrganization();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [invite, setInvite] = useState({ email: "", role: "staff" as "admin" | "staff" });
@@ -46,7 +49,7 @@ export function TeamPage() {
     queryKey: ["team-members", currentOrganizationId],
     enabled: !!currentOrganizationId,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("organization_members")
         .select("id, user_id, role")
         .eq("organization_id", currentOrganizationId)
@@ -54,13 +57,10 @@ export function TeamPage() {
       if (error) throw error;
 
       const rows = (data ?? []) as TeamMemberRow[];
-      const withProfiles = await Promise.all(
-        rows.map(async (m) => {
-          const { data: profile } = await insforge.auth.getProfile(m.user_id);
-          return { ...m, fullName: (profile as { name?: string } | null)?.name ?? null } as TeamMemberProfile;
-        })
-      );
-      return withProfiles;
+      // Sin nombres (por ejemplo, si falla la consulta) la lista se muestra igual, con el id.
+      const { data: names } = await supabase.rpc("get_organization_member_names", { p_organization_id: currentOrganizationId });
+      const nameByUser = new Map(((names ?? []) as { user_id: string; name: string | null }[]).map((n) => [n.user_id, n.name]));
+      return rows.map((m) => ({ ...m, fullName: nameByUser.get(m.user_id) ?? null }) as TeamMemberProfile);
     }
   });
 
@@ -68,7 +68,7 @@ export function TeamPage() {
     queryKey: ["team-invites", currentOrganizationId],
     enabled: !!currentOrganizationId && canManage,
     queryFn: async () => {
-      const { data, error } = await insforge.database
+      const { data, error } = await supabase
         .from("organization_invites")
         .select("id, email, role, status")
         .eq("organization_id", currentOrganizationId)
@@ -92,46 +92,41 @@ export function TeamPage() {
     }
     const inviteEmail = invite.email.trim().toLowerCase();
     try {
-      const { data: userResult } = await insforge.auth.getCurrentUser();
-      const { error } = await insforge.database.from("organization_invites").insert([
-        {
-          organization_id: currentOrganizationId,
-          email: inviteEmail,
-          role: invite.role,
-          invited_by: userResult?.user?.id
-        }
-      ]);
+      const { data: created, error } = await supabase
+        .from("organization_invites")
+        .insert([
+          {
+            organization_id: currentOrganizationId,
+            email: inviteEmail,
+            role: invite.role,
+            invited_by: user?.id
+          }
+        ])
+        .select("id")
+        .single();
       if (error) throw error;
       toast.success("Invitación creada. Le avisamos por email.");
       setInvite({ email: "", role: "staff" });
       setDialogOpen(false);
       invalidate();
-      void notifyInvite(inviteEmail);
+      void notifyInvite(created.id as string);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo crear la invitación.");
     }
   }
 
-  /** Mejor esfuerzo: si el email falla (ej. plan sin envío de correo habilitado), la invitación ya quedó creada igual. */
-  async function notifyInvite(inviteEmail: string) {
-    const orgName = memberships.find((m) => m.organization_id === currentOrganizationId)?.organizations.name ?? "tu negocio";
-    const origin = window.location.origin;
+  /** Mejor esfuerzo: si el email falla (ej. correo sin configurar), la invitación ya quedó creada igual. */
+  async function notifyInvite(inviteId: string) {
     try {
-      const { error } = await insforge.emails.send({
-        to: inviteEmail,
-        subject: `Te invitaron a unirse a ${orgName} en ReservasIA`,
-        html: `<p>Te invitaron a colaborar en <strong>${orgName}</strong> dentro de ReservasIA.</p>
-          <p>Para aceptar, iniciá sesión o creá una cuenta con este mismo email (<strong>${inviteEmail}</strong>) y vas a ver la invitación apenas entres:</p>
-          <p><a href="${origin}/login">Iniciar sesión</a> &nbsp;·&nbsp; <a href="${origin}/register">Crear cuenta</a></p>`
-      });
-      if (error) console.error("team_invite_email_failed", error);
+      const { email_sent } = await functionsClient.post<{ email_sent: boolean }>("team-invite-email", { invite_id: inviteId });
+      if (!email_sent) console.error("team_invite_email_failed");
     } catch (err) {
       console.error("team_invite_email_failed", err);
     }
   }
 
   async function revokeInvite(inviteId: string) {
-    const { error } = await insforge.database.from("organization_invites").delete().eq("id", inviteId);
+    const { error } = await supabase.from("organization_invites").delete().eq("id", inviteId);
     if (error) {
       toast.error(error.message);
       return;
@@ -140,7 +135,7 @@ export function TeamPage() {
   }
 
   async function changeRole(memberId: string, role: "admin" | "staff") {
-    const { error } = await insforge.database.from("organization_members").update({ role }).eq("id", memberId);
+    const { error } = await supabase.from("organization_members").update({ role }).eq("id", memberId);
     if (error) {
       toast.error(error.message);
       return;
@@ -149,7 +144,7 @@ export function TeamPage() {
   }
 
   async function revoke(memberId: string) {
-    const { error } = await insforge.database.from("organization_members").delete().eq("id", memberId);
+    const { error } = await supabase.from("organization_members").delete().eq("id", memberId);
     if (error) {
       toast.error(error.message);
       return;

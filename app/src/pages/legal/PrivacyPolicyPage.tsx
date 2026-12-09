@@ -88,7 +88,7 @@ export function PrivacyPolicyPage() {
       <h2>5. Con quién se comparten</h2>
       <p>Usamos proveedores que tratan datos por cuenta nuestra, solo para prestar el servicio:</p>
       <ul>
-        <li>Alojamiento y base de datos: InsForge, Railway y Vercel.</li>
+        <li>Alojamiento y base de datos: Supabase, Railway y Vercel.</li>
         <li>Mensajería: Meta (WhatsApp) a través de YCloud, y Telegram, según lo que conecte el negocio.</li>
         <li>
           Inteligencia artificial: proveedores de modelos de lenguaje (como OpenAI o Google Gemini) procesan los mensajes para generar
