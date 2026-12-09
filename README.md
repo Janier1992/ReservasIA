@@ -368,7 +368,7 @@ crm-clients-wpp/
 
 ## Requisitos
 
-- Node.js ≥ 20 y npm ≥ 10
+- Node.js 22 y npm ≥ 10 (la librería de Supabase necesita el WebSocket nativo de Node 22)
 - Un proyecto de [Supabase](https://supabase.com)
 - Una API key de [OpenAI](https://platform.openai.com) (o cualquier endpoint compatible, ej. OpenRouter, para desarrollo)
 - Un bot de Telegram gratis vía [@BotFather](https://t.me/BotFather) (canal recomendado)

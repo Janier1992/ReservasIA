@@ -5,7 +5,7 @@
 # (que siguen siendo la producción) no lo detectan ni cambian su forma de
 # construir. Ver docs/deploy-dokploy.md.
 
-FROM node:20-slim AS build
+FROM node:22-slim AS build
 WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY server/package.json server/
@@ -14,7 +14,7 @@ RUN npm ci --workspace server --include-workspace-root --no-audit --no-fund
 COPY server/ server/
 RUN npm run build --workspace server
 
-FROM node:20-slim
+FROM node:22-slim
 ENV NODE_ENV=production PORT=3001
 WORKDIR /repo
 # Solo las dependencias de producción del servidor. Se instalan acá (no se
